@@ -1,0 +1,25 @@
+{
+  "name": "step4",
+  "config": {
+    "dataset": "omg",
+    "task": "video",
+    "seed": 1234,
+    "epochs": 15,
+    "batch_size": 24,
+    "decode_workers": 8,
+    "image_size": 96,
+    "depth": 8,
+    "anchor_stride": 8,
+    "learning_rate": 0.001,
+    "weight_decay": 0.0005,
+    "loss": "mse",
+    "temporal_step": 4,
+    "layout": "contiguous"
+  },
+  "split_sha256": {
+    "train": "414ed7edc718c0e65a4184c65fe7f6a79c9d13c2d2b0b0b9e1db2d9e01b49a56",
+    "validation": "e4f19daf5334ba156a8dcf7e1854926589d572249d9ce9e04788f9fe660b352a",
+    "test": "1c72bdfaeaa7669d6d96de1f7ae050d6d9b1930918423ea994a68e7b04cade0f"
+  },
+  "selection": "max validation clip mean CCC"
+}

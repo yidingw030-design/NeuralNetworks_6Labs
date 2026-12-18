@@ -1,0 +1,27 @@
+{
+  "frozen_joint": {
+    "frames": 42956,
+    "max_abs_difference": 0.0,
+    "mean_ccc_difference": 0.0
+  },
+  "stage_joint_lowwd": {
+    "frames": 42956,
+    "max_abs_difference": 0.0,
+    "mean_ccc_difference": 0.0
+  },
+  "stage_joint": {
+    "frames": 42956,
+    "max_abs_difference": 0.0,
+    "mean_ccc_difference": 0.0
+  },
+  "stage_ccc": {
+    "frames": 42956,
+    "max_abs_difference": 0.0,
+    "mean_ccc_difference": 0.0
+  },
+  "tiny_joint": {
+    "frames": 42956,
+    "max_abs_difference": 0.0,
+    "mean_ccc_difference": 0.0
+  }
+}

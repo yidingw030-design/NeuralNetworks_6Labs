@@ -1,0 +1,123 @@
+{
+  "selection": "maximum validation mean clip CCC, earliest epoch on ties",
+  "splits": {
+    "train": "414ed7edc718c0e65a4184c65fe7f6a79c9d13c2d2b0b0b9e1db2d9e01b49a56",
+    "validation": "e4f19daf5334ba156a8dcf7e1854926589d572249d9ce9e04788f9fe660b352a"
+  },
+  "weights_sha256": "f37072fd47e89c5e827621c5baffa7500819f7896bbacec160b1a16c560e07ec",
+  "variants": {
+    "frozen_joint": {
+      "seed": 1234,
+      "batch_size": 128,
+      "dropout": 0.5,
+      "frames_per_clip": 12,
+      "aug": {
+        "degrees": 7,
+        "min_crop": 0.85,
+        "contrast": 0.15,
+        "brightness": 0.08,
+        "erase": 0.2
+      },
+      "patience": 5,
+      "epochs": 12,
+      "head_lr": 0.001,
+      "finetune_head_lr": 0.0003,
+      "layer4_lr": 3e-05,
+      "warmup": 3,
+      "model": "frozen",
+      "loss": "joint",
+      "weight_decay": 0.02
+    },
+    "stage_joint_lowwd": {
+      "seed": 1234,
+      "batch_size": 128,
+      "dropout": 0.5,
+      "frames_per_clip": 12,
+      "aug": {
+        "degrees": 7,
+        "min_crop": 0.85,
+        "contrast": 0.15,
+        "brightness": 0.08,
+        "erase": 0.2
+      },
+      "patience": 5,
+      "epochs": 20,
+      "head_lr": 0.001,
+      "finetune_head_lr": 0.0003,
+      "layer4_lr": 3e-05,
+      "warmup": 3,
+      "model": "staged",
+      "loss": "joint",
+      "weight_decay": 0.0005
+    },
+    "stage_joint": {
+      "seed": 1234,
+      "batch_size": 128,
+      "dropout": 0.5,
+      "frames_per_clip": 12,
+      "aug": {
+        "degrees": 7,
+        "min_crop": 0.85,
+        "contrast": 0.15,
+        "brightness": 0.08,
+        "erase": 0.2
+      },
+      "patience": 5,
+      "epochs": 20,
+      "head_lr": 0.001,
+      "finetune_head_lr": 0.0003,
+      "layer4_lr": 3e-05,
+      "warmup": 3,
+      "model": "staged",
+      "loss": "joint",
+      "weight_decay": 0.02
+    },
+    "stage_ccc": {
+      "seed": 1234,
+      "batch_size": 128,
+      "dropout": 0.5,
+      "frames_per_clip": 12,
+      "aug": {
+        "degrees": 7,
+        "min_crop": 0.85,
+        "contrast": 0.15,
+        "brightness": 0.08,
+        "erase": 0.2
+      },
+      "patience": 5,
+      "epochs": 20,
+      "head_lr": 0.001,
+      "finetune_head_lr": 0.0003,
+      "layer4_lr": 3e-05,
+      "warmup": 3,
+      "model": "staged",
+      "loss": "ccc",
+      "weight_decay": 0.02
+    },
+    "tiny_joint": {
+      "seed": 1234,
+      "batch_size": 128,
+      "dropout": 0.5,
+      "frames_per_clip": 12,
+      "aug": {
+        "degrees": 7,
+        "min_crop": 0.85,
+        "contrast": 0.15,
+        "brightness": 0.08,
+        "erase": 0.2
+      },
+      "patience": 5,
+      "epochs": 24,
+      "head_lr": 0.002,
+      "finetune_head_lr": 0.0003,
+      "layer4_lr": 3e-05,
+      "warmup": 3,
+      "model": "tiny",
+      "loss": "joint",
+      "weight_decay": 0.02
+    }
+  },
+  "objective": "joint = (1-mean CCC) + 0.5 * mean squared error standardized by train clip SD",
+  "previous": "OMG_retrain/Lab_04/transfer_ccc",
+  "torch": "2.7.1+cu128"
+}

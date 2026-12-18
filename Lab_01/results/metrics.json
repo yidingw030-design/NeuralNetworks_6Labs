@@ -1,0 +1,67 @@
+{
+  "device": "cuda",
+  "clips": 1120,
+  "frames": 31011,
+  "counts": {
+    "calm": 160,
+    "happy": 160,
+    "sad": 160,
+    "angry": 160,
+    "fearful": 160,
+    "disgust": 160,
+    "surprised": 160
+  },
+  "features": {
+    "baseline": {
+      "dimensions": 68,
+      "input_silhouette": -0.04588741809129715,
+      "pca_variance": [
+        0.5143685340881348,
+        0.2281826287508011
+      ],
+      "tsne_kl": 0.9252691268920898,
+      "PCA": {
+        "silhouette": -0.09019958227872849,
+        "trustworthiness_10": 0.9050771195757615
+      },
+      "t-SNE": {
+        "silhouette": -0.08028489351272583,
+        "trustworthiness_10": 0.9879622324257906
+      }
+    },
+    "temporal": {
+      "dimensions": 456,
+      "input_silhouette": -0.05023045465350151,
+      "pca_variance": [
+        0.3660905063152313,
+        0.1361447274684906
+      ],
+      "tsne_kl": 1.1851873397827148,
+      "PCA": {
+        "silhouette": -0.1563967913389206,
+        "trustworthiness_10": 0.8190922686412727
+      },
+      "t-SNE": {
+        "silhouette": -0.08104408532381058,
+        "trustworthiness_10": 0.9606817887861346
+      }
+    },
+    "expression": {
+      "dimensions": 32,
+      "input_silhouette": 0.02113073505461216,
+      "pca_variance": [
+        0.2559387981891632,
+        0.18823538720607758
+      ],
+      "tsne_kl": 1.4443836212158203,
+      "PCA": {
+        "silhouette": -0.0577416829764843,
+        "trustworthiness_10": 0.7850113981762918
+      },
+      "t-SNE": {
+        "silhouette": -0.010239589028060436,
+        "trustworthiness_10": 0.9509288301105866
+      }
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "dataset": "omg",
+  "task": "video",
+  "seed": 1234,
+  "epochs": 15,
+  "batch_size": 24,
+  "decode_workers": 8,
+  "image_size": 96,
+  "depth": 8,
+  "anchor_stride": 8,
+  "learning_rate": 0.001,
+  "weight_decay": 0.0005,
+  "variants": {
+    "step1": {
+      "loss": "mse",
+      "temporal_step": 1
+    },
+    "step4": {
+      "loss": "mse",
+      "temporal_step": 4
+    }
+  }
+}

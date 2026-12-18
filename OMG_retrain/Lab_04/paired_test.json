@@ -1,0 +1,68 @@
+{
+  "prefixes": 17,
+  "replicates": 5000,
+  "seed": 1234,
+  "interpretation": "Paired percentile intervals conditional on fitted weights and observed test prefixes. Training seed uncertainty excluded.",
+  "selected": {
+    "a": "transfer_ccc",
+    "b": "ccc",
+    "a_minus_b": {
+      "mean_ccc": {
+        "delta": 0.14999596132058596,
+        "interval95": [
+          -0.10343902792019449,
+          0.3561604452105943
+        ]
+      },
+      "mean_mse": {
+        "delta": -0.03839786313851004,
+        "interval95": [
+          -0.09295765389182924,
+          0.008254904400428626
+        ]
+      }
+    }
+  },
+  "by_loss": {
+    "mse": {
+      "a": "transfer_mse",
+      "b": "mse",
+      "a_minus_b": {
+        "mean_ccc": {
+          "delta": -0.05995531568141041,
+          "interval95": [
+            -0.209016577190978,
+            0.07929253584245913
+          ]
+        },
+        "mean_mse": {
+          "delta": -0.01137724823152185,
+          "interval95": [
+            -0.041194452938112795,
+            0.01610666272063238
+          ]
+        }
+      }
+    },
+    "ccc": {
+      "a": "transfer_ccc",
+      "b": "ccc",
+      "a_minus_b": {
+        "mean_ccc": {
+          "delta": 0.14999596132058596,
+          "interval95": [
+            -0.10343902792019449,
+            0.3561604452105943
+          ]
+        },
+        "mean_mse": {
+          "delta": -0.03839786313851004,
+          "interval95": [
+            -0.09295765389182924,
+            0.008254904400428626
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "seed": 1234,
+  "smile_feature_sets": ["eGeMAPSv02", "ComParE_2016"],
+  "logistic_c": 1.0,
+  "ridge_alpha": 20.0
+}

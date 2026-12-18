@@ -1,0 +1,85 @@
+{
+  "seed": 1234,
+  "original_sha256": {
+    "train": "e13605d514b59aafdcf92d5bb0b884b073031faf1d7c78d205df432aa0c8a99f",
+    "validation": "e4f19daf5334ba156a8dcf7e1854926589d572249d9ce9e04788f9fe660b352a"
+  },
+  "splits": {
+    "train": {
+      "list_sha256": "414ed7edc718c0e65a4184c65fe7f6a79c9d13c2d2b0b0b9e1db2d9e01b49a56",
+      "clips": 1736,
+      "prefixes": 93,
+      "folders": 150,
+      "frames": 316346,
+      "emotion_counts": {
+        "anger": 236,
+        "happy": 440,
+        "neutral": 614,
+        "surprise": 16,
+        "sad": 296,
+        "disgust": 85,
+        "fear": 49
+      }
+    },
+    "validation": {
+      "list_sha256": "e4f19daf5334ba156a8dcf7e1854926589d572249d9ce9e04788f9fe660b352a",
+      "clips": 226,
+      "prefixes": 34,
+      "folders": 42,
+      "frames": 42956,
+      "emotion_counts": {
+        "disgust": 18,
+        "neutral": 67,
+        "sad": 33,
+        "fear": 10,
+        "happy": 71,
+        "anger": 21,
+        "surprise": 6
+      }
+    },
+    "test": {
+      "list_sha256": "1c72bdfaeaa7669d6d96de1f7ae050d6d9b1930918423ea994a68e7b04cade0f",
+      "clips": 218,
+      "prefixes": 17,
+      "folders": 18,
+      "frames": 38789,
+      "emotion_counts": {
+        "happy": 63,
+        "neutral": 67,
+        "surprise": 3,
+        "disgust": 11,
+        "sad": 43,
+        "anger": 26,
+        "fear": 5
+      }
+    }
+  },
+  "overlap": {
+    "train/validation": {
+      "clips": 0,
+      "folders": 0,
+      "prefixes": 14,
+      "pcm_hashes": 0
+    },
+    "train/test": {
+      "clips": 0,
+      "folders": 0,
+      "prefixes": 0,
+      "pcm_hashes": 0
+    },
+    "validation/test": {
+      "clips": 0,
+      "folders": 0,
+      "prefixes": 0,
+      "pcm_hashes": 0
+    }
+  },
+  "checks": [
+    "original train partition byte exact",
+    "original validation byte exact",
+    "all frame paths and labels checked",
+    "all WAV decoded and PCM hashed",
+    "all test JPG decoded",
+    "test JPG and WAV byte-identical to originals"
+  ]
+}

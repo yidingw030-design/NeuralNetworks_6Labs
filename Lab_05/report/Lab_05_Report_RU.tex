@@ -1,0 +1,425 @@
+
+\documentclass[12pt,a4paper]{article}
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\setmonofont{Courier New}
+\usepackage[russian]{babel}
+\usepackage[left=30mm,right=15mm,top=20mm,bottom=20mm]{geometry}
+\usepackage{amsmath,graphicx,booktabs,url,float,xcolor}
+\graphicspath{{assets/}}
+\urlstyle{same}
+\setlength{\emergencystretch}{2em}
+\setlength{\parindent}{1.25cm}
+\setlength{\parskip}{0pt}
+\setlength{\tabcolsep}{5pt}
+\setcounter{tocdepth}{1}
+\let\ReportNormal\normalsize
+\renewcommand{\normalsize}{\ReportNormal\fontsize{14}{21}\selectfont}
+\newcommand{\CodeSpace}{\hspace*{.59em}}
+\newcommand{\CodeReserve}{\par}
+\newcommand{\frontsection}[1]{\section*{#1}\addcontentsline{toc}{section}{#1}}
+\input{cover_fields.tex}
+\begin{document}
+
+\begin{titlepage}
+% Координаты строк отсчитываются от верхней строки титульного листа.
+\setlength{\unitlength}{1bp}
+\newcommand{\CoverCenter}[2]{\put(241,-#1){\makebox[0pt][c]{#2}}}
+\newcommand{\CoverText}[3]{\put(#1,-#2){\makebox[0pt][l]{#3}}}
+\newcommand{\CoverRule}[1]{\put(0,-#1){\rule{482bp}{.45bp}}}
+\newcommand{\SignHere}[1]{%
+  \put(332,-#1){\rule{64bp}{.3bp}}%
+  \put(414,-#1){\rule{64bp}{.3bp}}}
+\newcommand{\SignLabels}[1]{%
+  \put(364,-#1){\makebox[0pt][c]{\textbf{Подпись}}}%
+  \put(446,-#1){\makebox[0pt][c]{\textbf{Дата}}}}
+\setlength{\topskip}{10.3bp}
+\noindent\hspace*{-10mm}%
+\begin{picture}(482,0)
+\fontsize{12bp}{14.5bp}\selectfont
+\CoverCenter{0}{Министерство образования и науки Российской Федерации}
+\CoverCenter{25}{федеральное государственное автономное образовательное учреждение}
+\CoverCenter{39.5}{высшего образования}
+\CoverCenter{64.5}{\textbf{«НАЦИОНАЛЬНЫЙ ИССЛЕДОВАТЕЛЬСКИЙ}}
+\CoverCenter{79}{\textbf{ТОМСКИЙ ПОЛИТЕХНИЧЕСКИЙ УНИВЕРСИТЕТ»}}
+\CoverRule{89.5}
+\CoverText{0}{112}{\textbf{Школа:} \SchoolField}
+\CoverText{0}{131}{\textbf{Направление подготовки:} \ProgrammeField}
+\CoverText{0}{150}{\textbf{Дисциплина:} \CourseField}
+\CoverCenter{270}{\fontsize{18bp}{21bp}\selectfont\textbf{ОТЧЕТ}}
+\fontsize{14.5bp}{17bp}\selectfont
+\CoverCenter{296}{по практическому заданию №~5}
+\CoverCenter{336}{\textbf{Тема работы:}}
+\CoverCenter{361}{Оценка эмоций по последовательностям кадров}
+\CoverCenter{379}{с помощью 3D-CNN}
+\fontsize{12bp}{14bp}\selectfont
+\CoverText{0}{473}{\textbf{Обучающийся}}
+\fontsize{11bp}{13bp}\selectfont
+\CoverText{0}{493}{\textbf{Группа}}
+\CoverText{94.5}{493}{\textbf{ФИО}}
+\SignLabels{493}
+\CoverRule{500.5}
+\CoverText{0}{516}{\GroupField}
+\CoverText{94.5}{516}{\StudentField}
+\SignHere{515.5}
+\CoverText{0}{549.5}{\fontsize{12bp}{14bp}\selectfont\textbf{Преподаватель}}
+\CoverText{0}{569}{\textbf{Должность}}
+\CoverText{146.5}{569}{\textbf{ФИО}}
+\SignLabels{569}
+\CoverRule{576.5}
+\CoverText{0}{592}{\PositionField}
+\CoverText{0}{605.5}{(\DepartmentField)}
+\CoverText{146.5}{592}{\TeacherField}
+\SignHere{591.5}
+\CoverCenter{717}{\fontsize{12bp}{14bp}\selectfont Томск, 2026}
+\end{picture}\par
+\end{titlepage}
+\setcounter{page}{2}\tableofcontents\clearpage
+
+\frontsection{Введение}
+Одиночный кадр содержит текущее положение черт лица, но по нему нельзя непосредственно увидеть направление их движения. Последовательность кадров даёт возможность учитывать, например, постепенное раскрытие рта или изменение положения бровей. При фиксированном числе кадров, доступных модели, интервал между ними определяет компромисс между подробностью наблюдения и шириной временного охвата. В данной работе этот компромисс исследуется в двух конфигурациях одной трёхмерной свёрточной сети на клипах OMG.
+
+\section{Цель и задачи лабораторной работы}
+Задание \cite{guide} предусматривает разработку архитектуры с трёхмерными свёртками для пятиосевого входного тензора и исследование влияния параметра шага выборки кадров. Целевые величины в тексте задания заданы как непрерывные valence и arousal. Выполнена регрессия по окнам из восьми кадров. Изменяется шаг внутри окна при одинаковом выборе опорных кадров, модели и режиме обучения. Результаты анализируются по окнам и по усреднённым предсказаниям клипов.
+
+\section{Теоретические основы}
+\subsection{Временная ось свёртки}
+Обычная двумерная свёртка суммирует взвешенные значения в пространственной окрестности. Трёхмерная свёртка \cite{ji} добавляет к ней измерение времени. Для тензора $X\in\mathbf{R}^{C\times T\times H\times W}$ при единичном шаге выход имеет вид
+\begin{equation}
+ Z_{k,t,i,j}=b_k+\sum_{c,\tau,u,v}K_{k,c,\tau,u,v}\,
+                     X_{c,t+\tau,i+u,j+v}.
+\end{equation}
+$k,c$ --- выходной и входной каналы, $t,i,j$ --- позиция выхода, $\tau,u,v$ --- смещения временного и пространственного ядер. Для слоёв этой модели смещение $b_k$ отключено, поскольку за свёрткой следует нормализация. При шаге $s$ и дополнении $p$ размер по оси с входной длиной $L$ и ядром длины $q$ равен $\lfloor (L+2p-q)/s\rfloor+1$. Эта формула используется для проверки размеров в таблице~\ref{tab:arch}.
+
+Глобальное среднее по времени и двум пространственным осям превращает карту канала $Z_k$ в число $g_k=(T'H'W')^{-1}\sum_{t,i,j}Z_{k,t,i,j}$. Локальные временные комбинации обрабатываются в свёртках, а абсолютные координаты этих комбинаций в тензор после пулинга не переходят. Полносвязный слой отображает 128 агрегированных каналов в пару $(\hat v,\hat a)$.
+
+\subsection{Временной охват и критерии регрессии}
+При восьми позициях и интервале $s$ крайние позиции отстоят друг от друга на $7s$ кадровых интервалов до ограничения границ. При малом шаге соседние кадры могут быть очень похожи. При большом шаге окно охватывает более продолжительный фрагмент, но между взятыми кадрами могут пропасть короткие изменения. Это свойства схемы отбора. Насколько они влияют на предсказание, проверяется только для двух параметров данного опыта.
+
+Обучение минимизирует средний квадрат ошибки двух координат. Для итоговой оценки по каждой координате рассчитываются MSE, MAE, корреляция Пирсона и CCC. Пусть $e=\hat y-y$. Тогда $\mathrm{MSE}=\overline{e^2}$, $\mathrm{MAE}=\overline{|e|}$, $r=\mathrm{cov}(y,\hat y)/(\sigma_y\sigma_{\hat y})$ и
+\[
+ \mathrm{CCC}=\frac{2\mathrm{cov}(y,\hat y)}
+  {\sigma_y^2+\sigma_{\hat y}^2+(\mu_y-\mu_{\hat y})^2}.
+\]
+Символы $\sigma,\mu$ обозначают стандартное отклонение и среднее соответственно. Для ошибок меньше порога $0{,}1$ указана доля объектов, а для ошибок больше порога приведены среднее и выборочное стандартное отклонение превышения.
+
+\section{Исходные данные и предварительная обработка}
+Окна я формировал после разделения OMG [2] по клипам. Из 1954 исходных клипов 1736 пошли на обучение (316 346 кадров), 218 — на тест (38 789 кадров). Валидация содержит 226 клипов (42 956 кадров).
+
+Оба шага я сравнивал на одних и тех же записях. Все 17 префиксов теста исключены из обучения и валидации. Между ними остаются 14 общих префиксов. Разделение по лицам не гарантировано. Локальные тестовые клипы ранее входили в обучение, поэтому обе сети обучены заново. В разметке OMG после имени файла идут активация (A) и валентность (V). Я сохранил этот порядок выходов, уточнив названия осей учебного парсера по исходному CSV.
+
+В каждом варианте получено 40 294 обучающих окна, 5462 валидационных и 4946 тестовых. Каждому окну приписано среднее значение двух координат по всем кадрам его клипа. Разные окна одного клипа имеют общий эталон, поэтому эксперимент характеризует состояние на уровне клипа.
+
+При наличии числовых имён пути кадров упорядочиваются по числовому индексу. Кадры и относящиеся к ним точки и метки должны сохранять одно соответствие. Центральная область лица вырезается общим обработчиком по крайним координатам 68 ориентиров и приводится к $96\times96$. После преобразования BGR в RGB вход приводится к порядку каналов CHW. При обучении одно случайное значение \texttt{flip} на окно задаёт зеркальное отражение всех его кадров. Это предотвращает искусственную смену стороны лица между соседними кадрами. На валидации отражение отключено.
+
+\section{Методика и программная реализация}
+\subsection{Индекс окна и форма входа}
+Число опорных позиций клипа длины $L$ равно $\lceil L/8\rceil$. Опорная позиция $a$ принимает значения 0, 8, 16 и т.\,д. Входные индексы вычисляются как
+\[
+ i_j=\min\{L-1,\max\{0,a+(j-3)s\}\},\qquad  j=0,\ldots,7 .
+\]
+Таким образом, для \texttt{step1} смещения составляют $-3,-2,\ldots,4$, а для \texttt{step4} --- $-12,-8,\ldots,16$. При $a=0$ несколько отрицательных индексов заменяются нулём. В конце клипа аналогично повторяется последний доступный кадр. Положение окна учитывается в программе по порядку кадров, поэтому пересчёт в секунды без подтверждённой частоты кадров не используется.
+
+\CodeReserve\medskip\noindent\textbf{Листинг 1. Упорядочивание кадров перед построением окон}\par\nopagebreak
+\noindent{\small\texttt{tools/course\_data.py} · \texttt{read\_groups}}\par\nopagebreak
+\begingroup\shorthandoff{"}\ttfamily\fontsize{9.4}{12}\selectfont\setlength{\parskip}{0pt}\raggedright
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par\nopagebreak
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{102}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}for}{\color[HTML]{263653}\CodeSpace{}key,\CodeSpace{}(frames,\CodeSpace{}labels,\CodeSpace{}targets,\CodeSpace{}points)\CodeSpace{}}{\color[HTML]{2452A0}in}{\color[HTML]{263653}\CodeSpace{}groups.items():}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{103}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}order\CodeSpace{}=\CodeSpace{}np.arange(len(frames))}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{104}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}if}{\color[HTML]{263653}\CodeSpace{}all(frame.stem.isdecimal()\CodeSpace{}}{\color[HTML]{2452A0}for}{\color[HTML]{263653}\CodeSpace{}frame\CodeSpace{}}{\color[HTML]{2452A0}in}{\color[HTML]{263653}\CodeSpace{}frames):}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{105}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}order\CodeSpace{}=\CodeSpace{}np.asarray(sorted(order,\CodeSpace{}key=}{\color[HTML]{2452A0}lambda}{\color[HTML]{263653}\CodeSpace{}i:\CodeSpace{}int(frames[}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}i].stem)))}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{106}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}clips.append(Clip(}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{107}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}key,\CodeSpace{}[frames[i]\CodeSpace{}}{\color[HTML]{2452A0}for}{\color[HTML]{263653}\CodeSpace{}i\CodeSpace{}}{\color[HTML]{2452A0}in}{\color[HTML]{263653}\CodeSpace{}order],\CodeSpace{}np.asarray(labels)[order]}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653},}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{108}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}np.asarray(targets,\CodeSpace{}dtype=np.float32)[order],\CodeSpace{}np.asarray(p}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}oints)[order],}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{109}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}audio\_path(parent,\CodeSpace{}dataset,\CodeSpace{}key),}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{110}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}))}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par
+\endgroup\smallskip
+\CodeReserve\medskip\noindent\textbf{Листинг 2. Число окон и опорные позиции в каждом клипе}\par\nopagebreak
+\noindent{\small\texttt{OMG\_retrain/data.py} · \texttt{Data.\_\_init\_\_}}\par\nopagebreak
+\begingroup\shorthandoff{"}\ttfamily\fontsize{9.4}{12}\selectfont\setlength{\parskip}{0pt}\raggedright
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par\nopagebreak
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{30}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}assert}{\color[HTML]{263653}\CodeSpace{}self.frames.shape==(self.raw\_counts.sum(),size,size}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653},}{\color[HTML]{803786}3}{\color[HTML]{263653})}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{31}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}stride=cfg.get(}{\color[HTML]{8A3A24}'anchor\_stride'}{\color[HTML]{263653},}{\color[HTML]{803786}1}{\color[HTML]{263653})}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{32}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}self.counts=(self.raw\_counts+stride-}{\color[HTML]{803786}1}{\color[HTML]{263653})//stride}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{33}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}self.groups=np.repeat(np.arange(len(c)),self.counts)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{34}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}if}{\color[HTML]{263653}\CodeSpace{}n==}{\color[HTML]{803786}4}{\color[HTML]{263653}:}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{35}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}self.samples=np.concatenate([k.targets\CodeSpace{}}{\color[HTML]{2452A0}for}{\color[HTML]{263653}\CodeSpace{}k\CodeSpace{}}{\color[HTML]{2452A0}in}{\color[HTML]{263653}\CodeSpace{}c])}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{36}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}else}{\color[HTML]{263653}:}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{37}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}self.anchors=np.concatenate([np.arange(}{\color[HTML]{803786}0}{\color[HTML]{263653},count,stride)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}}{\color[HTML]{2452A0}for}{\color[HTML]{263653}\CodeSpace{}count\CodeSpace{}}{\color[HTML]{2452A0}in}{\color[HTML]{263653}\CodeSpace{}self.raw\_counts])}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{38}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}self.samples=self.target[self.groups]}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{39}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}self.num=len(self.samples)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par
+\endgroup\smallskip
+
+Восемь индексов вычисляются относительно одной опорной позиции. Значения за границами клипа заменяются индексами крайних кадров. После выборки из массива RGB я переношу каналы на вторую ось. В батче из B окон тензор имеет форму B × 3 × 8 × 96 × 96. Во время обучения все восемь изображений одного окна отражаются одновременно либо остаются без отражения.
+
+\CodeReserve\medskip\noindent\textbf{Листинг 3. Формирование последовательности из восьми кадров}\par\nopagebreak
+\noindent{\small\texttt{OMG\_retrain/data.py} · \texttt{Data.get}}\par\nopagebreak
+\begingroup\shorthandoff{"}\ttfamily\fontsize{9.4}{12}\selectfont\setlength{\parskip}{0pt}\raggedright
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par\nopagebreak
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{49}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}def}{\color[HTML]{263653}\CodeSpace{}get(self,idx,cfg):}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{50}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}if}{\color[HTML]{263653}\CodeSpace{}self.n==}{\color[HTML]{803786}5}{\color[HTML]{263653}:}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{51}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}clip=self.groups[idx]}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{52}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}delta=(np.arange(cfg[}{\color[HTML]{8A3A24}'depth'}{\color[HTML]{263653}])-(cfg[}{\color[HTML]{8A3A24}'depth'}{\color[HTML]{263653}]-}{\color[HTML]{803786}1}{\color[HTML]{263653})//}{\color[HTML]{803786}2}{\color[HTML]{263653})*cfg[}{\color[HTML]{8A3A24}'t}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{8A3A24}emporal\_step'}{\color[HTML]{263653}]}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{53}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}frames=self.starts[clip,}{\color[HTML]{2452A0}None}{\color[HTML]{263653}]+np.clip(self.anchors[idx,}{\color[HTML]{2452A0}Non}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{2452A0}e}{\color[HTML]{263653}]+delta,}{\color[HTML]{803786}0}{\color[HTML]{263653},self.raw\_counts[clip,}{\color[HTML]{2452A0}None}{\color[HTML]{263653}]-}{\color[HTML]{803786}1}{\color[HTML]{263653})}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{54}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}else}{\color[HTML]{263653}:}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{55}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}frames=idx}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{56}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}x=torch.from\_numpy(self.frames[frames])}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{57}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}return}{\color[HTML]{263653}\CodeSpace{}x.pin\_memory(),torch.from\_numpy(self.samples[idx]).pin\_}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}memory(),[]}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par
+\endgroup\smallskip
+
+\CodeReserve\medskip\noindent\textbf{Листинг 4. Общее отражение кадров и масштабирование входа}\par\nopagebreak
+\noindent{\small\texttt{OMG\_retrain/data.py} · \texttt{inputs}}\par\nopagebreak
+\begingroup\shorthandoff{"}\ttfamily\fontsize{9.4}{12}\selectfont\setlength{\parskip}{0pt}\raggedright
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par\nopagebreak
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{70}}\hspace{1em}{\color[HTML]{2452A0}def}{\color[HTML]{263653}\CodeSpace{}inputs(x,train,cfg):}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{71}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}if}{\color[HTML]{263653}\CodeSpace{}x.dtype!=torch.uint8:\CodeSpace{}}{\color[HTML]{2452A0}return}{\color[HTML]{263653}\CodeSpace{}x}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{72}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}if}{\color[HTML]{263653}\CodeSpace{}train:}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{73}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}flips=torch.rand((len(x),)+(}{\color[HTML]{803786}1}{\color[HTML]{263653},)*(x.ndim-}{\color[HTML]{803786}1}{\color[HTML]{263653}),device=}{\color[HTML]{8A3A24}'cuda'}{\color[HTML]{263653})\textless{}}{\color[HTML]{803786}.5}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{74}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}x=torch.where(flips,x.flip(-}{\color[HTML]{803786}2}{\color[HTML]{263653}),x)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{75}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}x=x.movedim(-}{\color[HTML]{803786}1}{\color[HTML]{263653},}{\color[HTML]{803786}1}{\color[HTML]{263653}).float()}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{76}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}if}{\color[HTML]{263653}\CodeSpace{}}{\color[HTML]{2452A0}not}{\color[HTML]{263653}\CodeSpace{}cfg.get(}{\color[HTML]{8A3A24}'transfer'}{\color[HTML]{263653}):}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{77}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}return}{\color[HTML]{263653}\CodeSpace{}x.mul\_(}{\color[HTML]{803786}1}{\color[HTML]{263653}/}{\color[HTML]{803786}127.5}{\color[HTML]{263653}).sub\_(}{\color[HTML]{803786}1}{\color[HTML]{263653}).contiguous()}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par
+\endgroup\smallskip
+
+\subsection{Устройство сети и обучение}
+Архитектура приведена в таблице~\ref{tab:arch}; $B$ опущено во всех формах. Пространственные размеры сокращаются раньше временного. Для третьей свёртки шаг два действует и по времени, оставляя четыре временные позиции. Каждая свёртка сопровождается нормализацией и ReLU. Перед линейным слоем при обучении применяется Dropout с вероятностью 0,15. Всего в модели 493\,546 параметров.
+
+\begin{table}[H]\centering\small
+\caption{Последовательность преобразований в 3D-CNN}\label{tab:arch}
+\begin{tabular}{@{}llll@{}}\toprule
+Операция & Ядро & Шаг & Выход $(C,T,H,W)$\\\midrule
+Вход & --- & --- & $(3,8,96,96)$\\
+Conv3d, BN, ReLU & $(3,5,5)$ & $(1,2,2)$ & $(24,8,48,48)$\\
+MaxPool3d & $(1,2,2)$ & $(1,2,2)$ & $(24,8,24,24)$\\
+Conv3d, BN, ReLU & $3^3$ & $(1,2,2)$ & $(48,8,12,12)$\\
+Conv3d, BN, ReLU & $3^3$ & $(2,2,2)$ & $(96,4,6,6)$\\
+Conv3d, BN, ReLU & $3^3$ & $(1,1,1)$ & $(128,4,6,6)$\\
+Адаптивное среднее & --- & --- & $(128,1,1,1)$\\
+Flatten, Dropout, Linear & --- & --- & $(2)$\\
+\bottomrule\end{tabular}\end{table}
+
+\CodeReserve\medskip\noindent\textbf{Листинг 5. Четыре трёхмерные свёртки и регрессионная головка}\par\nopagebreak
+\noindent{\small\texttt{Lab\_05/code/model.py} · \texttt{build\_model}}\par\nopagebreak
+\begingroup\shorthandoff{"}\ttfamily\fontsize{9.4}{12}\selectfont\setlength{\parskip}{0pt}\raggedright
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par\nopagebreak
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{4}}\hspace{1em}{\color[HTML]{2452A0}def}{\color[HTML]{263653}\CodeSpace{}build\_model():}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{5}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}return}{\color[HTML]{263653}\CodeSpace{}nn.Sequential(}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{6}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}nn.Conv3d(}{\color[HTML]{803786}3}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}24}{\color[HTML]{263653},\CodeSpace{}(}{\color[HTML]{803786}3}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}5}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}5}{\color[HTML]{263653}),\CodeSpace{}stride=(}{\color[HTML]{803786}1}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}2}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}2}{\color[HTML]{263653}),\CodeSpace{}padding=(}{\color[HTML]{803786}1}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}2}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}2}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}),\CodeSpace{}bias=}{\color[HTML]{2452A0}False}{\color[HTML]{263653}),}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{7}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}nn.BatchNorm3d(}{\color[HTML]{803786}24}{\color[HTML]{263653}),\CodeSpace{}nn.ReLU(inplace=}{\color[HTML]{2452A0}True}{\color[HTML]{263653}),}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{8}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}nn.MaxPool3d((}{\color[HTML]{803786}1}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}2}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}2}{\color[HTML]{263653})),}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{9}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}nn.Conv3d(}{\color[HTML]{803786}24}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}48}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}3}{\color[HTML]{263653},\CodeSpace{}stride=(}{\color[HTML]{803786}1}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}2}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}2}{\color[HTML]{263653}),\CodeSpace{}padding=}{\color[HTML]{803786}1}{\color[HTML]{263653},\CodeSpace{}bias=}{\color[HTML]{2452A0}False}{\color[HTML]{263653}),}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{10}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}nn.BatchNorm3d(}{\color[HTML]{803786}48}{\color[HTML]{263653}),\CodeSpace{}nn.ReLU(inplace=}{\color[HTML]{2452A0}True}{\color[HTML]{263653}),}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{11}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}nn.Conv3d(}{\color[HTML]{803786}48}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}96}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}3}{\color[HTML]{263653},\CodeSpace{}stride=(}{\color[HTML]{803786}2}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}2}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}2}{\color[HTML]{263653}),\CodeSpace{}padding=}{\color[HTML]{803786}1}{\color[HTML]{263653},\CodeSpace{}bias=}{\color[HTML]{2452A0}False}{\color[HTML]{263653}),}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{12}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}nn.BatchNorm3d(}{\color[HTML]{803786}96}{\color[HTML]{263653}),\CodeSpace{}nn.ReLU(inplace=}{\color[HTML]{2452A0}True}{\color[HTML]{263653}),}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{13}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}nn.Conv3d(}{\color[HTML]{803786}96}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}128}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}3}{\color[HTML]{263653},\CodeSpace{}padding=}{\color[HTML]{803786}1}{\color[HTML]{263653},\CodeSpace{}bias=}{\color[HTML]{2452A0}False}{\color[HTML]{263653}),}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{14}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}nn.BatchNorm3d(}{\color[HTML]{803786}128}{\color[HTML]{263653}),\CodeSpace{}nn.ReLU(inplace=}{\color[HTML]{2452A0}True}{\color[HTML]{263653}),}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{15}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}nn.AdaptiveAvgPool3d(}{\color[HTML]{803786}1}{\color[HTML]{263653}),\CodeSpace{}nn.Flatten(),\CodeSpace{}nn.Dropout(}{\color[HTML]{803786}.15}{\color[HTML]{263653}),\CodeSpace{}nn.Lin}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}ear(}{\color[HTML]{803786}128}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}2}{\color[HTML]{263653}),}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{16}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{})}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par
+\endgroup\smallskip
+
+Значения пикселей приводятся к диапазону от −1 до 1. Сеть обрабатывает непрерывно размещённый тензор в смешанной точности. Потери вычисляются в float32. При валидации окна поступают в исходном порядке, и выходы всех окон клипа усредняются. Для отбора весов служит средний CCC двух координат по клипам.
+
+\CodeReserve\medskip\noindent\textbf{Листинг 6. Прямой проход и обновление весов в смешанной точности}\par\nopagebreak
+\noindent{\small\texttt{OMG\_retrain/deep.py} · \texttt{run}}\par\nopagebreak
+\begingroup\shorthandoff{"}\ttfamily\fontsize{9.4}{12}\selectfont\setlength{\parskip}{0pt}\raggedright
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par\nopagebreak
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{55}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}with}{\color[HTML]{263653}\CodeSpace{}torch.set\_grad\_enabled(train):}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{56}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}for}{\color[HTML]{263653}\CodeSpace{}i,(x,t,extra)\CodeSpace{}}{\color[HTML]{2452A0}in}{\color[HTML]{263653}\CodeSpace{}enumerate(data.batches(order,cfg,train)):}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{57}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}x=inputs(x.cuda(non\_blocking=}{\color[HTML]{2452A0}True}{\color[HTML]{263653}),train,cfg)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{58}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}t=t.cuda(non\_blocking=}{\color[HTML]{2452A0}True}{\color[HTML]{263653})}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{59}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}extra=[a.cuda(non\_blocking=}{\color[HTML]{2452A0}True}{\color[HTML]{263653})\CodeSpace{}}{\color[HTML]{2452A0}for}{\color[HTML]{263653}\CodeSpace{}a\CodeSpace{}}{\color[HTML]{2452A0}in}{\color[HTML]{263653}\CodeSpace{}extra]}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{60}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}if}{\color[HTML]{263653}\CodeSpace{}train:\CodeSpace{}opt.zero\_grad(set\_to\_none=}{\color[HTML]{2452A0}True}{\color[HTML]{263653})}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{61}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}with}{\color[HTML]{263653}\CodeSpace{}torch.autocast(}{\color[HTML]{8A3A24}'cuda'}{\color[HTML]{263653},dtype=torch.float16):}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{62}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}p=model(x,*extra)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{63}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}loss=loss\_fn(p.float(),t)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{64}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}if}{\color[HTML]{263653}\CodeSpace{}train:}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{65}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}scaler.scale(loss).backward()}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{66}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}scaler.step(opt)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{67}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}scaler.update()}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{68}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}else}{\color[HTML]{263653}:\CodeSpace{}predictions.append(p.float())}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{69}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}accum+=loss.detach()*len(t)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par
+\endgroup\smallskip
+
+\CodeReserve\medskip\noindent\textbf{Листинг 7. Выбор весов по среднему CCC на валидации}\par\nopagebreak
+\noindent{\small\texttt{OMG\_retrain/deep.py} · \texttt{fit}}\par\nopagebreak
+\begingroup\shorthandoff{"}\ttfamily\fontsize{9.4}{12}\selectfont\setlength{\parskip}{0pt}\raggedright
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par\nopagebreak
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{113}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}def}{\color[HTML]{263653}\CodeSpace{}winner():}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{114}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}return}{\color[HTML]{263653}\CodeSpace{}max(history,key=}{\color[HTML]{2452A0}lambda}{\color[HTML]{263653}\CodeSpace{}r:r[}{\color[HTML]{8A3A24}'validation'}{\color[HTML]{263653}][}{\color[HTML]{8A3A24}'mean\_ccc'}{\color[HTML]{263653}])}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{115}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}for}{\color[HTML]{263653}\CodeSpace{}epoch\CodeSpace{}}{\color[HTML]{2452A0}in}{\color[HTML]{263653}\CodeSpace{}range(len(history)+}{\color[HTML]{803786}1}{\color[HTML]{263653},cfg[}{\color[HTML]{8A3A24}'epochs'}{\color[HTML]{263653}]+}{\color[HTML]{803786}1}{\color[HTML]{263653}):}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{116}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}if}{\color[HTML]{263653}\CodeSpace{}history\CodeSpace{}}{\color[HTML]{2452A0}and}{\color[HTML]{263653}\CodeSpace{}len(history)-winner()[}{\color[HTML]{8A3A24}'epoch'}{\color[HTML]{263653}]\textgreater{}=cfg.get(}{\color[HTML]{8A3A24}'patien}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{8A3A24}ce'}{\color[HTML]{263653},}{\color[HTML]{803786}999}{\color[HTML]{263653}):}{\color[HTML]{2452A0}break}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{117}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}begin=time.monotonic()}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{118}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}torch.manual\_seed(seed+epoch)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{119}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}random.seed(seed+epoch)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{120}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}rng=np.random.default\_rng(seed+epoch)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{121}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}order=rng.permutation(train.subset(cfg[}{\color[HTML]{8A3A24}'frames\_per\_clip'}{\color[HTML]{263653}],rng)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}}{\color[HTML]{2452A0}if}{\color[HTML]{263653}\CodeSpace{}cfg.get(}{\color[HTML]{8A3A24}'transfer'}{\color[HTML]{263653})\CodeSpace{}}{\color[HTML]{2452A0}else}{\color[HTML]{263653}\CodeSpace{}train.num)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{122}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}lr=opt.param\_groups[}{\color[HTML]{803786}0}{\color[HTML]{263653}][}{\color[HTML]{8A3A24}'lr'}{\color[HTML]{263653}]}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{123}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}loss,\_=run(model,train,cfg,order,opt,scaler)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{124}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}val,p,pooled=evaluate(model,valid,cfg)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par\nopagebreak
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{134}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}history.append(row)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{135}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}if}{\color[HTML]{263653}\CodeSpace{}winner()[}{\color[HTML]{8A3A24}'epoch'}{\color[HTML]{263653}]==epoch:}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{136}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}save\_checkpoint(best,dict(spec=spec,model=model.state\_dict}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}(),epoch=epoch))}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{137}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}save\_preds(out/}{\color[HTML]{8A3A24}'validation.npz'}{\color[HTML]{263653},valid,p,pooled)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par
+\endgroup\smallskip
+
+\CodeReserve\medskip\noindent\textbf{Листинг 8. Усреднение прогнозов внутри клипа}\par\nopagebreak
+\noindent{\small\texttt{OMG\_retrain/data.py} · \texttt{Data.pool}}\par\nopagebreak
+\begingroup\shorthandoff{"}\ttfamily\fontsize{9.4}{12}\selectfont\setlength{\parskip}{0pt}\raggedright
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par\nopagebreak
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{41}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}def}{\color[HTML]{263653}\CodeSpace{}pool(self,p):}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{42}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}return}{\color[HTML]{263653}\CodeSpace{}np.add.reduceat(p,self.counts.cumsum()-self.counts,axis}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}=}{\color[HTML]{803786}0}{\color[HTML]{263653})/self.counts[:,}{\color[HTML]{2452A0}None}{\color[HTML]{263653}]}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par
+\endgroup\smallskip
+\CodeReserve\medskip\noindent\textbf{Листинг 9. Регрессионные показатели по двум координатам}\par\nopagebreak
+\noindent{\small\texttt{tools/evaluation.py} · \texttt{regression\_metrics}}\par\nopagebreak
+\begingroup\shorthandoff{"}\ttfamily\fontsize{9.4}{12}\selectfont\setlength{\parskip}{0pt}\raggedright
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par\nopagebreak
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{22}}\hspace{1em}{\color[HTML]{2452A0}def}{\color[HTML]{263653}\CodeSpace{}regression\_metrics(target,\CodeSpace{}prediction):}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{23}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}metrics\CodeSpace{}=\CodeSpace{}\{\}}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{24}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}for}{\color[HTML]{263653}\CodeSpace{}i,\CodeSpace{}name\CodeSpace{}}{\color[HTML]{2452A0}in}{\color[HTML]{263653}\CodeSpace{}enumerate((}{\color[HTML]{8A3A24}"arousal"}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{8A3A24}"valence"}{\color[HTML]{263653})):}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{25}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}a\CodeSpace{}=\CodeSpace{}np.asarray(target[:,\CodeSpace{}i],\CodeSpace{}dtype=np.float64)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{26}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}b\CodeSpace{}=\CodeSpace{}np.asarray(prediction[:,\CodeSpace{}i],\CodeSpace{}dtype=np.float64)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{27}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}delta\CodeSpace{}=\CodeSpace{}b\CodeSpace{}-\CodeSpace{}a}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{28}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}covariance\CodeSpace{}=\CodeSpace{}np.mean((a\CodeSpace{}-\CodeSpace{}a.mean())\CodeSpace{}*\CodeSpace{}(b\CodeSpace{}-\CodeSpace{}b.mean()))}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{29}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}denominator\CodeSpace{}=\CodeSpace{}a.var()\CodeSpace{}+\CodeSpace{}b.var()\CodeSpace{}+\CodeSpace{}(a.mean()\CodeSpace{}-\CodeSpace{}b.mean())\CodeSpace{}**\CodeSpace{}}{\color[HTML]{803786}2}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{30}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}excess\CodeSpace{}=\CodeSpace{}abs(delta)[abs(delta)\CodeSpace{}\textgreater{}\CodeSpace{}}{\color[HTML]{803786}.1}{\color[HTML]{263653}]\CodeSpace{}-\CodeSpace{}}{\color[HTML]{803786}.1}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{31}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}metrics[name]\CodeSpace{}=\CodeSpace{}\{}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{32}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{8A3A24}"n"}{\color[HTML]{263653}:\CodeSpace{}len(a),\CodeSpace{}}{\color[HTML]{8A3A24}"mse"}{\color[HTML]{263653}:\CodeSpace{}float(np.mean(delta\CodeSpace{}**\CodeSpace{}}{\color[HTML]{803786}2}{\color[HTML]{263653})),\CodeSpace{}}{\color[HTML]{8A3A24}"mae"}{\color[HTML]{263653}:\CodeSpace{}flo}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}at(np.mean(abs(delta))),}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{33}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{8A3A24}"pearson"}{\color[HTML]{263653}:\CodeSpace{}float(pearsonr(a,\CodeSpace{}b).statistic)\CodeSpace{}}{\color[HTML]{2452A0}if}{\color[HTML]{263653}\CodeSpace{}a.std()\CodeSpace{}}{\color[HTML]{2452A0}and}{\color[HTML]{263653}\CodeSpace{}}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}b.std()\CodeSpace{}}{\color[HTML]{2452A0}else}{\color[HTML]{263653}\CodeSpace{}}{\color[HTML]{2452A0}None}{\color[HTML]{263653},}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{34}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{8A3A24}"ccc"}{\color[HTML]{263653}:\CodeSpace{}float(}{\color[HTML]{803786}2}{\color[HTML]{263653}\CodeSpace{}*\CodeSpace{}covariance\CodeSpace{}/\CodeSpace{}denominator)\CodeSpace{}}{\color[HTML]{2452A0}if}{\color[HTML]{263653}\CodeSpace{}denominator\CodeSpace{}}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}\textgreater{}\CodeSpace{}}{\color[HTML]{803786}0}{\color[HTML]{263653}\CodeSpace{}}{\color[HTML]{2452A0}else}{\color[HTML]{263653}\CodeSpace{}}{\color[HTML]{2452A0}None}{\color[HTML]{263653},}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{35}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{8A3A24}"within\_0\_1"}{\color[HTML]{263653}:\CodeSpace{}float(np.mean(abs(delta)\CodeSpace{}\textless{}\CodeSpace{}}{\color[HTML]{803786}.1}{\color[HTML]{263653})),}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{36}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{8A3A24}"excess\_over\_0\_1\_mean"}{\color[HTML]{263653}:\CodeSpace{}float(excess.mean())\CodeSpace{}}{\color[HTML]{2452A0}if}{\color[HTML]{263653}\CodeSpace{}len(excess}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653})\CodeSpace{}}{\color[HTML]{2452A0}else}{\color[HTML]{263653}\CodeSpace{}}{\color[HTML]{2452A0}None}{\color[HTML]{263653},}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{37}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{8A3A24}"excess\_over\_0\_1\_std"}{\color[HTML]{263653}:\CodeSpace{}float(excess.std(ddof=}{\color[HTML]{803786}1}{\color[HTML]{263653}))\CodeSpace{}}{\color[HTML]{2452A0}if}{\color[HTML]{263653}\CodeSpace{}len(ex}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}cess)\CodeSpace{}\textgreater{}\CodeSpace{}}{\color[HTML]{803786}1}{\color[HTML]{263653}\CodeSpace{}}{\color[HTML]{2452A0}else}{\color[HTML]{263653}\CodeSpace{}}{\color[HTML]{2452A0}None}{\color[HTML]{263653},}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{38}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\}}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{39}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}return}{\color[HTML]{263653}\CodeSpace{}metrics}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par
+\endgroup\smallskip
+
+\section{Организация эксперимента}
+Каждый вариант прошёл 15 эпох по 1679 батчей, всего 25 185 батчей на вариант. Размер полного батча — 24 окна. Оптимизатор AdamW использовал начальную скорость 0,001, косинусное расписание и затухание весов 0,0005. Я зафиксировал начальное значение генератора 1234 и менял только интервал между кадрами. Обучение выполнено на NVIDIA GeForce RTX 4080 Laptop GPU с PyTorch 2.7.1 и CUDA 12.8.
+
+Для каждого шага я сохранил веса с наибольшим средним валидационным CCC по клипам. На тех же данных выбрал основной шаг и затем сравнил обе сохранённые модели на локальном тесте.
+
+\section{Результаты эксперимента}
+\subsection{История обучения}
+В таблице 2 приведены первая, выбранная и последняя эпохи. Столбец «Обучение» содержит MSE по обучающим окнам, «Вход» и «Клип» — валидационные MSE до и после агрегации. Пунктиром на рисунках 1 и 2 отмечена выбранная эпоха. Для шага 1 максимум среднего CCC достигнут на десятой эпохе, для шага 4 — на пятой.
+
+
+\begin{table}[H]\centering\small
+\caption{Динамика MSE и среднего CCC на валидации}\label{tab:history}
+\begin{tabular}{@{}lrrrrr@{}}\toprule
+Вариант & Эпоха & Обучение & Вход & Клип & CCC \\\midrule
+Шаг 1 & 1 & 0,0711 & 0,0883 & 0,0927 & 0,2036 \\
+Шаг 1 & 10 & 0,0295 & 0,0840 & 0,0877 & 0,2679 \\
+Шаг 1 & 15 & 0,0253 & 0,0838 & 0,0871 & 0,2643 \\
+Шаг 4 & 1 & 0,0713 & 0,0797 & 0,0878 & 0,2474 \\
+Шаг 4 & 5 & 0,0369 & 0,0778 & 0,0843 & 0,3026 \\
+Шаг 4 & 15 & 0,0200 & 0,0861 & 0,0886 & 0,2670 \\
+\bottomrule\end{tabular}\end{table}
+
+
+\begin{figure}[H]\centering\includegraphics[width=0.92\linewidth]{step1_training.png}\caption{Динамика обучения и валидации при шаге 1}\label{fig:hist1}\end{figure}
+
+\begin{figure}[H]\centering\includegraphics[width=0.92\linewidth]{step4_training.png}\caption{Динамика обучения и валидации при шаге 4}\label{fig:hist4}\end{figure}
+
+\subsection{Сравнение ошибок и согласованности}
+В таблице 3 сопоставлены показатели по окнам и клипам. В таблице 4 доля рассчитана по всем объектам соответствующего уровня. Среднее и стандартное отклонение превышения рассчитаны только для ошибок больше 0,1. Точки на рисунках 3 и 4 относятся к одним и тем же 218 клипам локального теста.
+
+
+\begin{table}[H]\centering\small
+\caption{Ошибки и согласованность по валентности (V) и активации (A)}\label{tab:reg}
+\begin{tabular}{@{}lrrrrr@{}}\toprule
+Вариант & Ось & MSE & MAE & r & CCC \\\midrule
+1 / Вал. / окно & A & 0,0550 & 0,1935 & 0,2066 & 0,1788 \\
+1 / Вал. / окно & V & 0,1129 & 0,2660 & 0,4262 & 0,3925 \\
+1 / Вал. / клип & A & 0,0513 & 0,1862 & 0,2539 & 0,2153 \\
+1 / Вал. / клип & V & 0,1242 & 0,2722 & 0,3437 & 0,3204 \\
+1 / Тест / окно & A & 0,0472 & 0,1752 & 0,1883 & 0,1403 \\
+1 / Тест / окно & V & 0,1111 & 0,2726 & 0,4546 & 0,4349 \\
+1 / Тест / клип & A & 0,0452 & 0,1725 & 0,2618 & 0,1667 \\
+1 / Тест / клип & V & 0,1222 & 0,2937 & 0,4478 & 0,3945 \\
+4 / Вал. / окно & A & 0,0550 & 0,1957 & 0,2240 & 0,1976 \\
+4 / Вал. / окно & V & 0,1005 & 0,2538 & 0,4706 & 0,4594 \\
+4 / Вал. / клип & A & 0,0545 & 0,1938 & 0,2421 & 0,2179 \\
+4 / Вал. / клип & V & 0,1141 & 0,2658 & 0,4008 & 0,3872 \\
+4 / Тест / окно & A & 0,0502 & 0,1738 & 0,1192 & 0,0905 \\
+4 / Тест / окно & V & 0,1333 & 0,3041 & 0,3962 & 0,3654 \\
+4 / Тест / клип & A & 0,0456 & 0,1659 & 0,2274 & 0,1576 \\
+4 / Тест / клип & V & 0,1553 & 0,3352 & 0,3481 & 0,3031 \\
+\bottomrule\end{tabular}\end{table}
+
+
+
+\begin{table}[H]\centering\small
+\caption{Доля ошибок меньше 0,1 и величина превышения порога}\label{tab:threshold}
+\begin{tabular}{@{}lrrrr@{}}\toprule
+Вариант & Ось & Доля & Среднее & Ст. откл. \\\midrule
+1 / Вал. / окно & A & 0,2935 & 0,1545 & 0,1090 \\
+1 / Вал. / окно & V & 0,2362 & 0,2329 & 0,1897 \\
+1 / Вал. / клип & A & 0,3230 & 0,1520 & 0,1038 \\
+1 / Вал. / клип & V & 0,2124 & 0,2328 & 0,2151 \\
+1 / Тест / окно & A & 0,3653 & 0,1469 & 0,1071 \\
+1 / Тест / окно & V & 0,2016 & 0,2289 & 0,1736 \\
+1 / Тест / клип & A & 0,3670 & 0,1429 & 0,1027 \\
+1 / Тест / клип & V & 0,1743 & 0,2436 & 0,1710 \\
+4 / Вал. / окно & A & 0,2960 & 0,1565 & 0,1046 \\
+4 / Вал. / окно & V & 0,2270 & 0,2128 & 0,1765 \\
+4 / Вал. / клип & A & 0,3319 & 0,1628 & 0,1030 \\
+4 / Вал. / клип & V & 0,2035 & 0,2210 & 0,1991 \\
+4 / Тест / окно & A & 0,3888 & 0,1540 & 0,1247 \\
+4 / Тест / окно & V & 0,1810 & 0,2599 & 0,1802 \\
+4 / Тест / клип & A & 0,4220 & 0,1501 & 0,1188 \\
+4 / Тест / клип & V & 0,1376 & 0,2796 & 0,1884 \\
+\bottomrule\end{tabular}\end{table}
+
+
+\begin{figure}[H]\centering\includegraphics[width=0.9\linewidth]{step1_predictions.png}\caption{Локальный тест. Клиповые прогнозы при шаге 1}\label{fig:pred1}\end{figure}
+
+\begin{figure}[H]\centering\includegraphics[width=0.9\linewidth]{step4_predictions.png}\caption{Локальный тест. Клиповые прогнозы при шаге 4}\label{fig:pred4}\end{figure}
+
+\section{Анализ и обсуждение результатов}
+На валидации шаг 4 дал средний клиповый CCC 0,3026 против 0,2679 при шаге 1. Преимущество заметнее по валентности (0,3872 против 0,3204). По активации оценки близки (0,2179 и 0,2153). По выбранному критерию основным остался шаг 4.
+
+На локальном тесте порядок изменился. При шаге 1 средний CCC равен 0,2806, при шаге 4 — 0,2303. Средний MSE также ниже при шаге 1 (0,0837 против 0,1004). Для валентности увеличение шага снизило тестовый CCC с 0,3945 до 0,3031. Возможно, при редкой выборке теряются короткие движения. По отдельным эпизодам я это не проверял.
+
+\frontsection{Заключение}
+Я реализовал регрессию по восьми кадрам с помощью 3D-CNN. При увеличении шага с 1 до 4 номинальный охват вырос с 7 до 28 кадровых интервалов. Выигрыш на валидации не повторился на отложенных клипах. По этим двум опытам нельзя считать один интервал универсально лучшим.
+
+\frontsection{Воспроизводимость эксперимента}
+Оба варианта 3D-CNN используют модель из \path{Lab_05/code/model.py} и одни и те же списки из \path{shared_datasets/OMG_holdout_v1}. Для сравнения шагов я запустил в каталоге \path{OMG_retrain} команду \texttt{python deep.py 5}. В \path{Lab_05} сохранены метрики и прогнозы, а в подкаталогах \path{step1} и \path{step4} — журналы обучения и веса выбранных эпох.
+
+\renewcommand{\refname}{Список использованных источников}\addcontentsline{toc}{section}{Список использованных источников}\begin{thebibliography}{9}
+\bibitem{guide} Практические задания по курсу «Нейронные сети». Задание 5. Методические материалы курса.
+\bibitem{omg} Barros P. et al. The OMG-Emotion Behavior Dataset. 2018. arXiv:1803.05434.
+\par\url{https://arxiv.org/abs/1803.05434}
+\bibitem{ji} Ji S. et al. 3D Convolutional Neural Networks for Human Action Recognition. IEEE Transactions on Pattern Analysis and Machine Intelligence. 2013. Vol.~35, no.~1. P.~221--231.
+\par\url{https://doi.org/10.1109/TPAMI.2012.59}
+\end{thebibliography}
+\end{document}

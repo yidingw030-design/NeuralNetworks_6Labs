@@ -1,0 +1,7 @@
+{
+  "seed": 1234,
+  "pca_components": 40,
+  "logistic_c": 3.0,
+  "forest_trees": 160,
+  "ridge_alpha": 10.0
+}

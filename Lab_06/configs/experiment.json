@@ -1,0 +1,19 @@
+{
+  "dataset": "omg",
+  "task": "audio",
+  "seed": 1234,
+  "epochs": 30,
+  "batch_size": 32,
+  "decode_workers": 4,
+  "sample_rate": 16000,
+  "n_fft": 512,
+  "hop_length": 160,
+  "mel_bins": 64,
+  "learning_rate": 0.001,
+  "weight_decay": 0.0005,
+  "variants": {
+    "statistics_pooling": {
+      "loss": "mse"
+    }
+  }
+}

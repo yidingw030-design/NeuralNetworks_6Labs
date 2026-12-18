@@ -1,0 +1,569 @@
+
+\documentclass[12pt,a4paper]{article}
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\setmonofont{Courier New}
+\usepackage[russian]{babel}
+\usepackage[left=30mm,right=15mm,top=20mm,bottom=20mm]{geometry}
+\usepackage{amsmath,graphicx,booktabs,url,float,xcolor}
+\graphicspath{{assets/}}
+\urlstyle{same}
+\setlength{\emergencystretch}{2em}
+\setlength{\parindent}{1.25cm}
+\setlength{\parskip}{0pt}
+\setlength{\tabcolsep}{5pt}
+\setcounter{tocdepth}{1}
+\let\ReportNormal\normalsize
+\renewcommand{\normalsize}{\ReportNormal\fontsize{14}{21}\selectfont}
+\newcommand{\CodeSpace}{\hspace*{.59em}}
+\newcommand{\CodeReserve}{\par}
+\newcommand{\frontsection}[1]{\section*{#1}\addcontentsline{toc}{section}{#1}}
+\input{cover_fields.tex}
+\begin{document}
+
+\begin{titlepage}
+% Координаты строк отсчитываются от верхней строки титульного листа.
+\setlength{\unitlength}{1bp}
+\newcommand{\CoverCenter}[2]{\put(241,-#1){\makebox[0pt][c]{#2}}}
+\newcommand{\CoverText}[3]{\put(#1,-#2){\makebox[0pt][l]{#3}}}
+\newcommand{\CoverRule}[1]{\put(0,-#1){\rule{482bp}{.45bp}}}
+\newcommand{\SignHere}[1]{%
+  \put(332,-#1){\rule{64bp}{.3bp}}%
+  \put(414,-#1){\rule{64bp}{.3bp}}}
+\newcommand{\SignLabels}[1]{%
+  \put(364,-#1){\makebox[0pt][c]{\textbf{Подпись}}}%
+  \put(446,-#1){\makebox[0pt][c]{\textbf{Дата}}}}
+\setlength{\topskip}{10.3bp}
+\noindent\hspace*{-10mm}%
+\begin{picture}(482,0)
+\fontsize{12bp}{14.5bp}\selectfont
+\CoverCenter{0}{Министерство образования и науки Российской Федерации}
+\CoverCenter{25}{федеральное государственное автономное образовательное учреждение}
+\CoverCenter{39.5}{высшего образования}
+\CoverCenter{64.5}{\textbf{«НАЦИОНАЛЬНЫЙ ИССЛЕДОВАТЕЛЬСКИЙ}}
+\CoverCenter{79}{\textbf{ТОМСКИЙ ПОЛИТЕХНИЧЕСКИЙ УНИВЕРСИТЕТ»}}
+\CoverRule{89.5}
+\CoverText{0}{112}{\textbf{Школа:} \SchoolField}
+\CoverText{0}{131}{\textbf{Направление подготовки:} \ProgrammeField}
+\CoverText{0}{150}{\textbf{Дисциплина:} \CourseField}
+\CoverCenter{270}{\fontsize{18bp}{21bp}\selectfont\textbf{ОТЧЕТ}}
+\fontsize{14.5bp}{17bp}\selectfont
+\CoverCenter{296}{по практическому заданию №~2}
+\CoverCenter{336}{\textbf{Тема работы:}}
+\CoverCenter{361}{Классификация эмоций по ключевым точкам лица}
+\fontsize{12bp}{14bp}\selectfont
+\CoverText{0}{473}{\textbf{Обучающийся}}
+\fontsize{11bp}{13bp}\selectfont
+\CoverText{0}{493}{\textbf{Группа}}
+\CoverText{94.5}{493}{\textbf{ФИО}}
+\SignLabels{493}
+\CoverRule{500.5}
+\CoverText{0}{516}{\GroupField}
+\CoverText{94.5}{516}{\StudentField}
+\SignHere{515.5}
+\CoverText{0}{549.5}{\fontsize{12bp}{14bp}\selectfont\textbf{Преподаватель}}
+\CoverText{0}{569}{\textbf{Должность}}
+\CoverText{146.5}{569}{\textbf{ФИО}}
+\SignLabels{569}
+\CoverRule{576.5}
+\CoverText{0}{592}{\PositionField}
+\CoverText{0}{605.5}{(\DepartmentField)}
+\CoverText{146.5}{592}{\TeacherField}
+\SignHere{591.5}
+\CoverCenter{717}{\fontsize{12bp}{14bp}\selectfont Томск, 2026}
+\end{picture}\par
+\end{titlepage}
+\setcounter{page}{2}\tableofcontents\clearpage
+
+\frontsection{Введение}
+Ключевые точки позволяют описать форму лица без использования цвета и текстуры изображения. Положение бровей, век и губ характеризует отдельные проявления мимики, но связь между геометрией и эмоциональной категорией зависит от человека, ракурса и ситуации. Для видео появляется дополнительный вопрос о том, как объединить решения, полученные на разных кадрах. Клип, в котором выражение меняется со временем, может содержать кадры с разными метками и оценками уверенности.
+
+В работе сопоставлены геометрические модели на постановочном RAVDESS \cite{rav} и корпусе OMG-Emotion Challenge \cite{omg}. Отдельно оценены кадры и клипы; на OMG выполнена дополнительная регрессия двух непрерывных характеристик.
+
+\section{Цель и задачи лабораторной работы}
+В задании 2 \cite{guide} требуется построить признаки по каждому кадру, обучить классификаторы для двух корпусов и представить F1 и матрицы ошибок на уровнях кадров и клипов. Дополнительная часть состоит в прогнозировании валентности и активации на OMG. В проведённом опыте проверены три семейства признаков, два типа классификаторов и два правила агрегации. Регрессия построена на нормированной геометрии.
+
+\section{Теоретические основы}
+\subsection{Признаки лица и линейный классификатор}
+Многоклассовая логистическая регрессия задаёт оценку $z_k=w_k^\mathsf{T}x+b_k$ для категории $k$. Вероятность равна $p_k=\exp(z_k)/\sum_j\exp(z_j)$; предсказывается индекс максимальной вероятности. При обучении минимизируется взвешенная отрицательная логарифмическая вероятность истинной категории с $L_2$-регуляризацией. Параметр $C$ в scikit-learn задаёт обратную силу регуляризации \cite{sk}. Стандартизация необходима для сопоставимого масштаба входов при штрафе на коэффициенты.
+
+Для кадра клипа $i$ длины $T_i$ начальный вес равен $1/T_i$. Сумма таких весов в каждом клипе одинакова. Деление на среднее нормирует средний вес кадра к единице. Параметр \texttt{class\_weight=balanced} задаёт дополнительный вес класса, обратно пропорциональный его частоте, который умножается на переданный вес объекта. Эти две поправки адресуют разные свойства данных: длину записи и дисбаланс категорий. Их совместное применение меняет относительную важность отдельных кадров для критерия обучения.
+
+\subsection{Снижение размерности и ансамбль}
+PCA заменяет стандартизованные координаты проекциями на направления наибольшей дисперсии. В сравнении геометрических моделей используются первые 40 компонент из 152. Эта операция сокращает число входных параметров логистической регрессии. Выбор компонент делается по дисперсии, поэтому геометрическое направление с небольшим разбросом может быть содержательным для отдельной категории.
+
+Extra Trees \cite{et} объединяет деревья с рандомизированным выбором кандидатов для разбиения. Каждое дерево делит пространство по порогам признаков, что допускает нелинейные границы решений. Голосование здесь основано на средних вероятностях деревьев. В отличие от логистических вариантов в ветви ансамбля признаки подаются напрямую; пороговые разбиения не опираются на евклидов масштаб.
+
+\subsection{Классификационные и регрессионные метрики}
+По матрице ошибок со строками истинных и столбцами предсказанных классов вычисляется $\mathrm{Accuracy}=\sum_k M_{kk}/N$. Для класса $k$ точность $P_k=TP_k/(TP_k+FP_k)$, полнота $R_k=TP_k/(TP_k+FN_k)$ и $F1_k=2P_kR_k/(P_k+R_k)$. При неопределённой дроби код использует ноль. Macro-F1 равен среднему $F1_k$ с равными весами, Weighted-F1 учитывает числа истинных объектов $n_k$. Высокая доля правильных ответов для крупных классов может поднять Accuracy при низком Macro-F1.
+
+Гребневая регрессия минимизирует $\|XW-Y\|_F^2+\lambda\|W\|_F^2$ по двум столбцам цели. Для каждой оси сравниваются $\mathrm{MSE}=\overline{(\hat y-y)^2}$, $\mathrm{MAE}=\overline{|\hat y-y|}$, корреляция Пирсона $r=\mathrm{cov}(y,\hat y)/(\sigma_y\sigma_{\hat y})$ и коэффициент согласованности
+\[
+\mathrm{CCC}=\frac{2\,\mathrm{cov}(y,\hat y)}
+{\sigma_y^2+\sigma_{\hat y}^2+(\mu_y-\mu_{\hat y})^2}.
+\]
+CCC чувствителен к различию средних и дисперсий, поэтому корреляция и согласованность могут расходиться. Дополнительно вычислялись доля $|e|<0{,}1$ и среднее и выборочное стандартное отклонение величины $|e|-0{,}1$ среди ошибок $|e|>0{,}1$.
+
+\section{Исходные данные и предварительная обработка}
+В RAVDESS [2] использованы 1120 обучающих клипов (31 011 кадров) и 224 тестовых (6397 кадров). После исключения neutral в тесте осталось по 32 клипа каждого из семи классов с кодами от 2 до 8.
+
+Для OMG [3] я разделил 1954 обучающих клипа на 1736 для обучения (316 346 кадров) и 218 для локального теста (38 789 кадров). В исходной валидации осталось 226 клипов (42 956 кадров).
+
+В тесте 17 префиксов видео, которых нет в двух других частях. У обучения и валидации 14 общих префиксов. Разные префиксы не гарантируют разных лиц. Ранее тестовые клипы входили в обучение, поэтому я заново обучил все модели. Это локальный тест. В разметке OMG после имени файла идут активация (A) и валентность (V). Я сохранил этот порядок выходов, уточнив названия осей учебного парсера по исходному CSV.
+
+Кодам OMG от 0 до 6 соответствуют anger, disgust, fear, happy, neutral, sad и surprise. В локальном тесте на neutral приходится 67 клипов, на happy — 63, на fear — 5, на surprise — 3. При такой разнице в числе примеров я сравнивал модели по Macro-F1, где все семь классов имеют одинаковый вес.
+
+Входом являются 68 ориентиров каждого кадра. Первый вариант содержит 68 расстояний до точки носа с индексом 30. Второй состоит из 136 координат и 16 попарных расстояний. Начало координат переносится в точку носа, ось задаётся направлением между центрами глаз, масштабом служит межглазное расстояние. Этим подавляется часть изменчивости, связанной с положением и размером лица в кадре. Третье представление включает 152 геометрических значения и 152 разности соседних кадров. Разности вычисляются в пределах клипа; для его первого кадра они нулевые. Это локальный признак движения, который по построению чувствителен к изменению координат ориентиров между соседними кадрами.
+
+\section{Методика и программная реализация}
+\subsection{Покадровая матрица}
+В функции \texttt{calc\_features} массив имеет одну строку на кадр, а результаты временной обработки каждого клипа добавляются отдельно. Возвращаемая матрица сохраняет порядок кадров и клипов. Эта договорённость нужна для последующего согласования с метками и разбиения прогнозов.
+
+\CodeReserve\medskip\noindent\textbf{Листинг 1. Вычисление пространственных и динамических признаков}\par\nopagebreak
+\noindent{\small\texttt{Lab\_02/code/main.py} · \texttt{calc\_features}}\par\nopagebreak
+\begingroup\shorthandoff{"}\ttfamily\fontsize{9.4}{12}\selectfont\setlength{\parskip}{0pt}\raggedright
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par\nopagebreak
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{23}}\hspace{1em}{\color[HTML]{2452A0}def}{\color[HTML]{263653}\CodeSpace{}calc\_features(clips,\CodeSpace{}family):}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{24}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}arrays\CodeSpace{}=\CodeSpace{}[]}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{25}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}for}{\color[HTML]{263653}\CodeSpace{}clip\CodeSpace{}}{\color[HTML]{2452A0}in}{\color[HTML]{263653}\CodeSpace{}tqdm(clips,\CodeSpace{}desc=}{\color[HTML]{8A3A24}f"Landmarks:\CodeSpace{}\{family\}"}{\color[HTML]{263653},\CodeSpace{}mininterval=}{\color[HTML]{803786}4}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}):}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{26}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}points\CodeSpace{}=\CodeSpace{}clip.landmarks}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{27}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}if}{\color[HTML]{263653}\CodeSpace{}family\CodeSpace{}==\CodeSpace{}}{\color[HTML]{8A3A24}"distance"}{\color[HTML]{263653}:}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{28}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}array\CodeSpace{}=\CodeSpace{}np.linalg.norm(points\CodeSpace{}-\CodeSpace{}points[:,\CodeSpace{}}{\color[HTML]{803786}30}{\color[HTML]{263653}:}{\color[HTML]{803786}31}{\color[HTML]{263653}],\CodeSpace{}axis=}{\color[HTML]{803786}2}{\color[HTML]{263653})}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{29}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}else}{\color[HTML]{263653}:}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{30}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}array\CodeSpace{}=\CodeSpace{}geometry(points)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{31}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}if}{\color[HTML]{263653}\CodeSpace{}family\CodeSpace{}==\CodeSpace{}}{\color[HTML]{8A3A24}"motion"}{\color[HTML]{263653}:}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{32}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}delta\CodeSpace{}=\CodeSpace{}np.diff(array,\CodeSpace{}axis=}{\color[HTML]{803786}0}{\color[HTML]{263653},\CodeSpace{}prepend=array[:}{\color[HTML]{803786}1}{\color[HTML]{263653}])}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{33}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}array\CodeSpace{}=\CodeSpace{}np.concatenate((array,\CodeSpace{}delta),\CodeSpace{}axis=}{\color[HTML]{803786}1}{\color[HTML]{263653})}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{34}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}arrays.append(array)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{35}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}return}{\color[HTML]{263653}\CodeSpace{}np.concatenate(arrays)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par
+\endgroup\smallskip
+
+В геометрическом варианте пары индексов задают относительные размеры участков лица. Координаты в общей системе и расстояния объединяются, так что классификатор может использовать как расположение точек, так и локальные расстояния.
+
+\CodeReserve\medskip\noindent\textbf{Листинг 2. Сборка 152 геометрических компонентов}\par\nopagebreak
+\noindent{\small\texttt{tools/course\_data.py} · \texttt{geometry}}\par\nopagebreak
+\begingroup\shorthandoff{"}\ttfamily\fontsize{9.4}{12}\selectfont\setlength{\parskip}{0pt}\raggedright
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par\nopagebreak
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{133}}\hspace{1em}{\color[HTML]{2452A0}def}{\color[HTML]{263653}\CodeSpace{}geometry(points):}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{134}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}aligned\CodeSpace{}=\CodeSpace{}aligned\_landmarks(points)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{135}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}left\CodeSpace{}=\CodeSpace{}[}{\color[HTML]{803786}37}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}38}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}43}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}44}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}48}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}51}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}62}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}19}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}24}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}21}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}22}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}48}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}54}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}31}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}35}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}8}{\color[HTML]{263653}]}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{136}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}right\CodeSpace{}=\CodeSpace{}[}{\color[HTML]{803786}41}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}40}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}47}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}46}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}54}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}57}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}66}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}37}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}44}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}39}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}42}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}30}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}30}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}48}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}5}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{803786}4}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{803786}57}{\color[HTML]{263653}]}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{137}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}distances\CodeSpace{}=\CodeSpace{}np.linalg.norm(aligned[:,\CodeSpace{}left]\CodeSpace{}-\CodeSpace{}aligned[:,\CodeSpace{}right],\CodeSpace{}a}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}xis=}{\color[HTML]{803786}2}{\color[HTML]{263653})}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{138}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}return}{\color[HTML]{263653}\CodeSpace{}np.concatenate((aligned.reshape(len(points),\CodeSpace{}-}{\color[HTML]{803786}1}{\color[HTML]{263653}),\CodeSpace{}distances}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}),\CodeSpace{}axis=}{\color[HTML]{803786}1}{\color[HTML]{263653})}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par
+\endgroup\smallskip
+
+\subsection{Обучение и последующая агрегация}
+Конструкция весов повторяет величину $1/T_i$ ровно $T_i$ раз. Входные размеры, пакет весов и метки согласованы по порядку строк. В логистической ветви \texttt{fit} конвейера оценивает параметры преобразования на обучающей части. Для Extra Trees нормирование и PCA отсутствуют. В обоих случаях возвращается распределение вероятностей классов для каждого кадра.
+
+\CodeReserve\medskip\noindent\textbf{Листинг 3. Взвешенное обучение классификаторов}\par\nopagebreak
+\noindent{\small\texttt{Lab\_02/code/main.py} · \texttt{classification}}\par\nopagebreak
+\begingroup\shorthandoff{"}\ttfamily\fontsize{9.4}{12}\selectfont\setlength{\parskip}{0pt}\raggedright
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par\nopagebreak
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{38}}\hspace{1em}{\color[HTML]{2452A0}def}{\color[HTML]{263653}\CodeSpace{}classification(train\_x,\CodeSpace{}train\_y,\CodeSpace{}val\_x,\CodeSpace{}train\_clips,\CodeSpace{}experiment,\CodeSpace{}c}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}onfig):}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{39}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}counts\CodeSpace{}=\CodeSpace{}np.array([len(c.labels)\CodeSpace{}}{\color[HTML]{2452A0}for}{\color[HTML]{263653}\CodeSpace{}c\CodeSpace{}}{\color[HTML]{2452A0}in}{\color[HTML]{263653}\CodeSpace{}train\_clips])}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{40}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}weights\CodeSpace{}=\CodeSpace{}np.repeat(}{\color[HTML]{803786}1}{\color[HTML]{263653}\CodeSpace{}/\CodeSpace{}counts,\CodeSpace{}counts)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{41}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}weights\CodeSpace{}/=\CodeSpace{}weights.mean()}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{42}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}if}{\color[HTML]{263653}\CodeSpace{}experiment\CodeSpace{}==\CodeSpace{}}{\color[HTML]{8A3A24}"extra\_trees"}{\color[HTML]{263653}:}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{43}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}model\CodeSpace{}=\CodeSpace{}ExtraTreesClassifier(n\_estimators=config[}{\color[HTML]{8A3A24}"forest\_trees}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{8A3A24}"}{\color[HTML]{263653}],\CodeSpace{}min\_samples\_leaf=}{\color[HTML]{803786}4}{\color[HTML]{263653},}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{44}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}n\_jobs=}{\color[HTML]{803786}4}{\color[HTML]{263653},\CodeSpace{}random\_state=config[}{\color[HTML]{8A3A24}"se}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{8A3A24}ed"}{\color[HTML]{263653}],\CodeSpace{}class\_weight=}{\color[HTML]{8A3A24}"balanced"}{\color[HTML]{263653})}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{45}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}model.fit(train\_x,\CodeSpace{}train\_y,\CodeSpace{}sample\_weight=weights)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{46}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}else}{\color[HTML]{263653}:}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{47}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}transforms\CodeSpace{}=\CodeSpace{}[StandardScaler()]}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{48}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}if}{\color[HTML]{263653}\CodeSpace{}experiment\CodeSpace{}==\CodeSpace{}}{\color[HTML]{8A3A24}"logistic\_pca"}{\color[HTML]{263653}:}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{49}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}transforms.append(PCA(config[}{\color[HTML]{8A3A24}"pca\_components"}{\color[HTML]{263653}],\CodeSpace{}random\_sta}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}te=config[}{\color[HTML]{8A3A24}"seed"}{\color[HTML]{263653}]))}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{50}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}model\CodeSpace{}=\CodeSpace{}make\_pipeline(*transforms,\CodeSpace{}LogisticRegression(}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{51}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}C=config[}{\color[HTML]{8A3A24}"logistic\_c"}{\color[HTML]{263653}],\CodeSpace{}max\_iter=}{\color[HTML]{803786}500}{\color[HTML]{263653},\CodeSpace{}class\_weight=}{\color[HTML]{8A3A24}"balanc}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{8A3A24}ed"}{\color[HTML]{263653},\CodeSpace{}random\_state=config[}{\color[HTML]{8A3A24}"seed"}{\color[HTML]{263653}],}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{52}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}))}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{53}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}model.fit(train\_x,\CodeSpace{}train\_y,\CodeSpace{}logisticregression\_\_sample\_weight=}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}weights)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{54}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}return}{\color[HTML]{263653}\CodeSpace{}model,\CodeSpace{}model.predict\_proba(val\_x)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par
+\endgroup\smallskip
+
+Границы клипов восстанавливаются из накопленных длин. Основная агрегация повторяет соглашение оценивания по медиане числовых кодов, при чётном числе кадров медиана преобразуется в \texttt{int}. При равной представленности кодов 2 и 8 медиана может дать код 5, которого не было среди кадровых решений. Среднее вероятностей сводит оценки по категориям независимо от величины их кодов. Истинная клиповая метка также формируется парсером как медиана кадровой разметки.
+
+\CodeReserve\medskip\noindent\textbf{Листинг 4. Два метода агрегации вероятностей и классов}\par\nopagebreak
+\noindent{\small\texttt{Lab\_02/code/main.py} · \texttt{summarize\_predictions}}\par\nopagebreak
+\begingroup\shorthandoff{"}\ttfamily\fontsize{9.4}{12}\selectfont\setlength{\parskip}{0pt}\raggedright
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par\nopagebreak
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{57}}\hspace{1em}{\color[HTML]{2452A0}def}{\color[HTML]{263653}\CodeSpace{}summarize\_predictions(clips,\CodeSpace{}probabilities,\CodeSpace{}classes):}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{58}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}split\CodeSpace{}=\CodeSpace{}np.cumsum([len(c.labels)\CodeSpace{}}{\color[HTML]{2452A0}for}{\color[HTML]{263653}\CodeSpace{}c\CodeSpace{}}{\color[HTML]{2452A0}in}{\color[HTML]{263653}\CodeSpace{}clips])[:-}{\color[HTML]{803786}1}{\color[HTML]{263653}]}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{59}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}frame\_classes\CodeSpace{}=\CodeSpace{}classes[probabilities.argmax(}{\color[HTML]{803786}1}{\color[HTML]{263653})]}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{60}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}clip\_classes\CodeSpace{}=\CodeSpace{}np.asarray([int(np.median(p))\CodeSpace{}}{\color[HTML]{2452A0}for}{\color[HTML]{263653}\CodeSpace{}p\CodeSpace{}}{\color[HTML]{2452A0}in}{\color[HTML]{263653}\CodeSpace{}np.split(fra}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}me\_classes,\CodeSpace{}split)])}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{61}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}clip\_probability\CodeSpace{}=\CodeSpace{}np.stack([p.mean(}{\color[HTML]{803786}0}{\color[HTML]{263653})\CodeSpace{}}{\color[HTML]{2452A0}for}{\color[HTML]{263653}\CodeSpace{}p\CodeSpace{}}{\color[HTML]{2452A0}in}{\color[HTML]{263653}\CodeSpace{}np.split(probabili}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}ties,\CodeSpace{}split)])}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{62}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}return}{\color[HTML]{263653}\CodeSpace{}frame\_classes,\CodeSpace{}clip\_classes,\CodeSpace{}classes[clip\_probability.argma}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}x(}{\color[HTML]{803786}1}{\color[HTML]{263653})]}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par
+\endgroup\smallskip
+
+Метрики рассчитываются на фиксированном перечне классов. Это сохраняет нулевой F1 редкой категории, которую модель не распознала. Из одной матрицы берутся счётчики ошибок и подготавливается тепловая карта, где цвет нормирован по истинному классу, а надписи показывают абсолютные числа.
+
+\CodeReserve\medskip\noindent\textbf{Листинг 5. Оценка по фиксированному списку классов}\par\nopagebreak
+\noindent{\small\texttt{tools/evaluation.py} · \texttt{classification\_metrics}}\par\nopagebreak
+\begingroup\shorthandoff{"}\ttfamily\fontsize{9.4}{12}\selectfont\setlength{\parskip}{0pt}\raggedright
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par\nopagebreak
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{9}}\hspace{1em}{\color[HTML]{2452A0}def}{\color[HTML]{263653}\CodeSpace{}classification\_metrics(target,\CodeSpace{}prediction,\CodeSpace{}labels,\CodeSpace{}names):}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{10}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}report\CodeSpace{}=\CodeSpace{}classification\_report(}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{11}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}target,\CodeSpace{}prediction,\CodeSpace{}labels=labels,\CodeSpace{}target\_names=names,\CodeSpace{}output\_}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}dict=}{\color[HTML]{2452A0}True}{\color[HTML]{263653},\CodeSpace{}zero\_division=}{\color[HTML]{803786}0}{\color[HTML]{263653},}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{12}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{})}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{13}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}return}{\color[HTML]{263653}\CodeSpace{}\{}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{14}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{8A3A24}"n"}{\color[HTML]{263653}:\CodeSpace{}len(target),\CodeSpace{}}{\color[HTML]{8A3A24}"accuracy"}{\color[HTML]{263653}:\CodeSpace{}float(np.mean(np.asarray(target)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}==\CodeSpace{}prediction)),}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{15}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{8A3A24}"macro\_f1"}{\color[HTML]{263653}:\CodeSpace{}report[}{\color[HTML]{8A3A24}"macro\CodeSpace{}avg"}{\color[HTML]{263653}][}{\color[HTML]{8A3A24}"f1-score"}{\color[HTML]{263653}],}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{16}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{8A3A24}"weighted\_f1"}{\color[HTML]{263653}:\CodeSpace{}report[}{\color[HTML]{8A3A24}"weighted\CodeSpace{}avg"}{\color[HTML]{263653}][}{\color[HTML]{8A3A24}"f1-score"}{\color[HTML]{263653}],}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{17}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{8A3A24}"by\_class"}{\color[HTML]{263653}:\CodeSpace{}\{name:\CodeSpace{}report[name]\CodeSpace{}}{\color[HTML]{2452A0}for}{\color[HTML]{263653}\CodeSpace{}name\CodeSpace{}}{\color[HTML]{2452A0}in}{\color[HTML]{263653}\CodeSpace{}names\},}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{18}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{8A3A24}"confusion"}{\color[HTML]{263653}:\CodeSpace{}confusion\_matrix(target,\CodeSpace{}prediction,\CodeSpace{}labels=label}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}s).tolist(),}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{19}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\}}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par
+\endgroup\smallskip
+
+В регрессии обучающие цели остаются покадровыми. После применения гребневой модели прогноз внутри каждого клипа усредняется; эталон для оценки есть среднее кадровых меток. В регрессионной ветви не используются веса классификации.
+
+\CodeReserve\medskip\noindent\textbf{Листинг 6. Обучение Ridge и расчёт прогнозов на валидации}\par\nopagebreak
+\noindent{\small\texttt{OMG\_retrain/classical.py} · \texttt{run}}\par\nopagebreak
+\begingroup\shorthandoff{"}\ttfamily\fontsize{9.4}{12}\selectfont\setlength{\parskip}{0pt}\raggedright
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par\nopagebreak
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{62}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}if}{\color[HTML]{263653}\CodeSpace{}family==}{\color[HTML]{8A3A24}'geometry'}{\color[HTML]{263653}\CodeSpace{}}{\color[HTML]{2452A0}or}{\color[HTML]{263653}\CodeSpace{}n==}{\color[HTML]{803786}3}{\color[HTML]{263653}:}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{63}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}name=family+}{\color[HTML]{8A3A24}'\_ridge'}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{64}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}model=make\_pipeline(*([SimpleImputer(strategy=}{\color[HTML]{8A3A24}'median'}{\color[HTML]{263653})]\CodeSpace{}}{\color[HTML]{2452A0}i}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{2452A0}f}{\color[HTML]{263653}\CodeSpace{}n==}{\color[HTML]{803786}3}{\color[HTML]{263653}\CodeSpace{}}{\color[HTML]{2452A0}else}{\color[HTML]{263653}\CodeSpace{}[]),}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{65}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}StandardScaler(),Ridge(alpha=cfg[}{\color[HTML]{8A3A24}'ridg}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{8A3A24}e\_alpha'}{\color[HTML]{263653}]))}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{66}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}targets=np.concatenate([c.targets\CodeSpace{}}{\color[HTML]{2452A0}for}{\color[HTML]{263653}\CodeSpace{}c\CodeSpace{}}{\color[HTML]{2452A0}in}{\color[HTML]{263653}\CodeSpace{}train])\CodeSpace{}}{\color[HTML]{2452A0}if}{\color[HTML]{263653}\CodeSpace{}n==}{\color[HTML]{803786}2}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}}{\color[HTML]{2452A0}else}{\color[HTML]{263653}\CodeSpace{}np.stack([c.target\CodeSpace{}}{\color[HTML]{2452A0}for}{\color[HTML]{263653}\CodeSpace{}c\CodeSpace{}}{\color[HTML]{2452A0}in}{\color[HTML]{263653}\CodeSpace{}train])}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{67}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}model.fit(x,targets)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{68}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}joblib.dump(model,out/(name+}{\color[HTML]{8A3A24}'.joblib'}{\color[HTML]{263653}),compress=}{\color[HTML]{803786}2}{\color[HTML]{263653})}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{69}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}pred=model.predict(v)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{70}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}if}{\color[HTML]{263653}\CodeSpace{}n==}{\color[HTML]{803786}2}{\color[HTML]{263653}:}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{71}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}pred=face.summarize\_regression(valid,pred)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{72}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}result[}{\color[HTML]{8A3A24}'validation'}{\color[HTML]{263653}][name]=\{}{\color[HTML]{8A3A24}'family'}{\color[HTML]{263653}:family,}{\color[HTML]{8A3A24}'regression'}{\color[HTML]{263653}:r}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}egression(valid,pred,out/(name+}{\color[HTML]{8A3A24}'\_validation.npz'}{\color[HTML]{263653}))\}}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par
+\endgroup\smallskip
+\CodeReserve\medskip\noindent\textbf{Листинг 7. Усреднение непрерывных прогнозов}\par\nopagebreak
+\noindent{\small\texttt{Lab\_02/code/main.py} · \texttt{summarize\_regression}}\par\nopagebreak
+\begingroup\shorthandoff{"}\ttfamily\fontsize{9.4}{12}\selectfont\setlength{\parskip}{0pt}\raggedright
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par\nopagebreak
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{65}}\hspace{1em}{\color[HTML]{2452A0}def}{\color[HTML]{263653}\CodeSpace{}summarize\_regression(clips,\CodeSpace{}predictions):}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{66}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}split\CodeSpace{}=\CodeSpace{}np.cumsum([len(c.labels)\CodeSpace{}}{\color[HTML]{2452A0}for}{\color[HTML]{263653}\CodeSpace{}c\CodeSpace{}}{\color[HTML]{2452A0}in}{\color[HTML]{263653}\CodeSpace{}clips])[:-}{\color[HTML]{803786}1}{\color[HTML]{263653}]}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{67}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}return}{\color[HTML]{263653}\CodeSpace{}np.stack([p.mean(}{\color[HTML]{803786}0}{\color[HTML]{263653})\CodeSpace{}}{\color[HTML]{2452A0}for}{\color[HTML]{263653}\CodeSpace{}p\CodeSpace{}}{\color[HTML]{2452A0}in}{\color[HTML]{263653}\CodeSpace{}np.split(predictions,\CodeSpace{}split)])}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par
+\endgroup\smallskip
+
+При расчёте метрик по клипам ковариация и дисперсии вычисляются отдельно для каждой оси. Характеристики превышения порога используют только объекты с ошибкой больше \(0{,}1\).
+
+\CodeReserve\medskip\noindent\textbf{Листинг 8. Поклиповый расчёт ошибок и согласованности}\par\nopagebreak
+\noindent{\small\texttt{tools/evaluation.py} · \texttt{regression\_metrics}}\par\nopagebreak
+\begingroup\shorthandoff{"}\ttfamily\fontsize{9.4}{12}\selectfont\setlength{\parskip}{0pt}\raggedright
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par\nopagebreak
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{22}}\hspace{1em}{\color[HTML]{2452A0}def}{\color[HTML]{263653}\CodeSpace{}regression\_metrics(target,\CodeSpace{}prediction):}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{23}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}metrics\CodeSpace{}=\CodeSpace{}\{\}}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{24}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}for}{\color[HTML]{263653}\CodeSpace{}i,\CodeSpace{}name\CodeSpace{}}{\color[HTML]{2452A0}in}{\color[HTML]{263653}\CodeSpace{}enumerate((}{\color[HTML]{8A3A24}"arousal"}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{8A3A24}"valence"}{\color[HTML]{263653})):}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{25}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}a\CodeSpace{}=\CodeSpace{}np.asarray(target[:,\CodeSpace{}i],\CodeSpace{}dtype=np.float64)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{26}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}b\CodeSpace{}=\CodeSpace{}np.asarray(prediction[:,\CodeSpace{}i],\CodeSpace{}dtype=np.float64)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{27}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}delta\CodeSpace{}=\CodeSpace{}b\CodeSpace{}-\CodeSpace{}a}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{28}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}covariance\CodeSpace{}=\CodeSpace{}np.mean((a\CodeSpace{}-\CodeSpace{}a.mean())\CodeSpace{}*\CodeSpace{}(b\CodeSpace{}-\CodeSpace{}b.mean()))}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{29}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}denominator\CodeSpace{}=\CodeSpace{}a.var()\CodeSpace{}+\CodeSpace{}b.var()\CodeSpace{}+\CodeSpace{}(a.mean()\CodeSpace{}-\CodeSpace{}b.mean())\CodeSpace{}**\CodeSpace{}}{\color[HTML]{803786}2}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{30}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}excess\CodeSpace{}=\CodeSpace{}abs(delta)[abs(delta)\CodeSpace{}\textgreater{}\CodeSpace{}}{\color[HTML]{803786}.1}{\color[HTML]{263653}]\CodeSpace{}-\CodeSpace{}}{\color[HTML]{803786}.1}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{31}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}metrics[name]\CodeSpace{}=\CodeSpace{}\{}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{32}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{8A3A24}"n"}{\color[HTML]{263653}:\CodeSpace{}len(a),\CodeSpace{}}{\color[HTML]{8A3A24}"mse"}{\color[HTML]{263653}:\CodeSpace{}float(np.mean(delta\CodeSpace{}**\CodeSpace{}}{\color[HTML]{803786}2}{\color[HTML]{263653})),\CodeSpace{}}{\color[HTML]{8A3A24}"mae"}{\color[HTML]{263653}:\CodeSpace{}flo}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}at(np.mean(abs(delta))),}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{33}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{8A3A24}"pearson"}{\color[HTML]{263653}:\CodeSpace{}float(pearsonr(a,\CodeSpace{}b).statistic)\CodeSpace{}}{\color[HTML]{2452A0}if}{\color[HTML]{263653}\CodeSpace{}a.std()\CodeSpace{}}{\color[HTML]{2452A0}and}{\color[HTML]{263653}\CodeSpace{}}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}b.std()\CodeSpace{}}{\color[HTML]{2452A0}else}{\color[HTML]{263653}\CodeSpace{}}{\color[HTML]{2452A0}None}{\color[HTML]{263653},}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{34}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{8A3A24}"ccc"}{\color[HTML]{263653}:\CodeSpace{}float(}{\color[HTML]{803786}2}{\color[HTML]{263653}\CodeSpace{}*\CodeSpace{}covariance\CodeSpace{}/\CodeSpace{}denominator)\CodeSpace{}}{\color[HTML]{2452A0}if}{\color[HTML]{263653}\CodeSpace{}denominator\CodeSpace{}}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}\textgreater{}\CodeSpace{}}{\color[HTML]{803786}0}{\color[HTML]{263653}\CodeSpace{}}{\color[HTML]{2452A0}else}{\color[HTML]{263653}\CodeSpace{}}{\color[HTML]{2452A0}None}{\color[HTML]{263653},}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{35}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{8A3A24}"within\_0\_1"}{\color[HTML]{263653}:\CodeSpace{}float(np.mean(abs(delta)\CodeSpace{}\textless{}\CodeSpace{}}{\color[HTML]{803786}.1}{\color[HTML]{263653})),}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{36}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{8A3A24}"excess\_over\_0\_1\_mean"}{\color[HTML]{263653}:\CodeSpace{}float(excess.mean())\CodeSpace{}}{\color[HTML]{2452A0}if}{\color[HTML]{263653}\CodeSpace{}len(excess}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653})\CodeSpace{}}{\color[HTML]{2452A0}else}{\color[HTML]{263653}\CodeSpace{}}{\color[HTML]{2452A0}None}{\color[HTML]{263653},}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{37}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{8A3A24}"excess\_over\_0\_1\_std"}{\color[HTML]{263653}:\CodeSpace{}float(excess.std(ddof=}{\color[HTML]{803786}1}{\color[HTML]{263653}))\CodeSpace{}}{\color[HTML]{2452A0}if}{\color[HTML]{263653}\CodeSpace{}len(ex}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}cess)\CodeSpace{}\textgreater{}\CodeSpace{}}{\color[HTML]{803786}1}{\color[HTML]{263653}\CodeSpace{}}{\color[HTML]{2452A0}else}{\color[HTML]{263653}\CodeSpace{}}{\color[HTML]{2452A0}None}{\color[HTML]{263653},}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{38}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\}}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{39}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}return}{\color[HTML]{263653}\CodeSpace{}metrics}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par
+\endgroup\smallskip
+
+\section{Организация эксперимента}
+На каждом корпусе сравнивались расстояния + LR, геометрия + LR, геометрия + PCA + LR, геометрия + Extra Trees и динамика + LR. В конфигурации seed равен 1234, $C=3$, размерность PCA равна 40, ансамбль содержит 160 деревьев, а $\lambda=10$ используется для Ridge. В коде заданы минимум четыре объекта в листе и лимит 500 итераций логистической регрессии. Обучение выполнено средствами scikit-learn 1.7.2, NumPy 2.2.6 и Python 3.10.11. Матрицы визуализированы Matplotlib.
+
+Все четыре варианта логистической регрессии на OMG достигли предела в 500 итераций. Их оценки относятся к полученным коэффициентам, сходимость не подтверждена. Основной способ агрегации — медиана кадровых кодов. По клиповому Macro-F1 на валидации я выбрал классификатор, затем вычислил показатели на отложенных клипах для всех фиксированных вариантов.
+
+\section{Результаты эксперимента}
+\subsection{Категории RAVDESS}
+В таблице~\ref{tab:ravdess} перечислены все комбинации модели и уровня оценивания. Запись «Клипы ($\bar p$)» относится к усреднению вероятностей. Лучший основной клиповый Macro-F1 равен 0,3906 для исходных расстояний. На рисунке~\ref{fig:rav} заметна склонность присваивать \textit{fearful} клипам разных категорий: 19 случаев \textit{angry}, 14 \textit{sad} и 13 \textit{surprised}. При этом F1 самого \textit{fearful} равен 0,2095. Частое присваивание одного кода увеличивает число ложных срабатываний.
+
+
+\begin{table}[H]\centering\small
+\caption{RAVDESS, тест. Сводка классификации}\label{tab:ravdess}
+\begin{tabular}{@{}lrrrr@{}}\toprule
+Признаки и модель & Уровень & Accuracy & Macro-F1 & Weighted-F1 \\\midrule
+Расстояния + LR & Кадры & 0,3266 & 0,3316 & 0,3327 \\
+Расстояния + LR & Клипы & 0,3750 & 0,3906 & 0,3906 \\
+Расстояния + LR & Клипы ($\bar p$) & 0,3750 & 0,3797 & 0,3797 \\
+Геометрия + LR & Кадры & 0,3217 & 0,3203 & 0,3213 \\
+Геометрия + LR & Клипы & 0,3929 & 0,3894 & 0,3894 \\
+Геометрия + LR & Клипы ($\bar p$) & 0,3571 & 0,3418 & 0,3418 \\
+Геометрия + PCA + LR & Кадры & 0,3223 & 0,3210 & 0,3220 \\
+Геометрия + PCA + LR & Клипы & 0,3929 & 0,3902 & 0,3902 \\
+Геометрия + PCA + LR & Клипы ($\bar p$) & 0,3571 & 0,3422 & 0,3422 \\
+Геометрия + ET & Кадры & 0,2736 & 0,2794 & 0,2784 \\
+Геометрия + ET & Клипы & 0,2723 & 0,2763 & 0,2763 \\
+Геометрия + ET & Клипы ($\bar p$) & 0,2991 & 0,3023 & 0,3023 \\
+Динамика + LR & Кадры & 0,3267 & 0,3250 & 0,3260 \\
+Динамика + LR & Клипы & 0,3438 & 0,3452 & 0,3452 \\
+Динамика + LR & Клипы ($\bar p$) & 0,3616 & 0,3464 & 0,3464 \\
+\bottomrule\end{tabular}\end{table}
+
+\begin{figure}[H]\centering\includegraphics[width=.58\linewidth]{ravdess_distance_logistic_clips.png}\caption{RAVDESS. Ошибки расстояний и LR на уровне клипов}\label{fig:rav}\end{figure}
+
+Матрица на рисунке~\ref{fig:ravframe} относится к той же модели на уровне кадров. Один клип участвует в ней несколькими решениями, поэтому абсолютные величины в ячейках не сопоставимы с клиповыми частотами напрямую. По таблице~\ref{tab:ravdess}, Macro-F1 этого варианта по кадрам равен 0,3316.
+
+\begin{figure}[H]\centering\includegraphics[width=.58\linewidth]{ravdess_distance_logistic_frames.png}\caption{RAVDESS. Ошибки расстояний и LR на уровне кадров}\label{fig:ravframe}\end{figure}
+
+\subsection{Категории OMG}
+В таблице 2 строки «Клипы» соответствуют медиане кодов, строки «Вероятн.» — среднему вектору вероятностей. По основному правилу на валидации лидирует Extra Trees (ET) с Macro-F1 0,2400. На локальном тесте его результат снизился до 0,1433.
+
+
+\begin{table}[H]\centering\small
+\caption{OMG. Macro-F1 на валидации и тесте, Accuracy и Weighted-F1 на тесте}\label{tab:omg}
+\begin{tabular}{@{}lrrrrr@{}}\toprule
+Модель & Уровень & F1 вал. & F1 тест & Acc. & W-F1 \\\midrule
+Расстояния + LR & Кадры & 0,1609 & 0,2116 & 0,2867 & 0,3234 \\
+Расстояния + LR & Клипы & 0,1822 & 0,2208 & 0,3394 & 0,3469 \\
+Расстояния + LR & Вероятн. & 0,1843 & 0,2329 & 0,3211 & 0,3488 \\
+Геометрия + LR & Кадры & 0,1645 & 0,1921 & 0,2846 & 0,3211 \\
+Геометрия + LR & Клипы & 0,1989 & 0,1588 & 0,3119 & 0,3085 \\
+Геометрия + LR & Вероятн. & 0,1873 & 0,2305 & 0,3303 & 0,3486 \\
+PCA + LR & Кадры & 0,1629 & 0,1986 & 0,2966 & 0,3271 \\
+PCA + LR & Клипы & 0,1856 & 0,1858 & 0,3303 & 0,3307 \\
+PCA + LR & Вероятн. & 0,1741 & 0,2241 & 0,3349 & 0,3466 \\
+Геометрия + ET & Кадры & 0,2119 & 0,2013 & 0,3589 & 0,3497 \\
+Геометрия + ET & Клипы & 0,2400 & 0,1433 & 0,3165 & 0,2588 \\
+Геометрия + ET & Вероятн. & 0,2299 & 0,1773 & 0,3578 & 0,3233 \\
+Динамика + LR & Кадры & 0,1633 & 0,1944 & 0,2839 & 0,3216 \\
+Динамика + LR & Клипы & 0,1889 & 0,1757 & 0,3211 & 0,3283 \\
+Динамика + LR & Вероятн. & 0,1924 & 0,2405 & 0,3303 & 0,3552 \\
+\bottomrule\end{tabular}\end{table}
+
+
+\begin{figure}[H]\centering\includegraphics[width=0.77\linewidth]{omg_geometry_extra_trees_clips.png}\caption{OMG. Клиповые решения Extra Trees на локальном тесте}\label{fig:omg}\end{figure}
+
+На рисунке 3 видно, что из 63 клипов happy модель верно распознала 27, ещё 34 отнесла к neutral. Из 67 нейтральных клипов она верно определила 41. Для четырёх классов диагональные элементы равны нулю. На рисунке 4 приведены решения до агрегации.
+
+\begin{figure}[H]\centering\includegraphics[width=0.77\linewidth]{omg_geometry_extra_trees_frames.png}\caption{OMG. Покадровые решения Extra Trees на локальном тесте}\label{fig:omgframe}\end{figure}
+
+\subsection{Валентность и активация}
+Для Ridge я усреднил покадровые прогнозы в каждом клипе. В таблицах 3 и 4 каждая пара строк относится к одной выборке. На тесте связь с разметкой близка к нулю для активации и слабо положительна для валентности. На рисунке 5 виден разброс относительно диагонали.
+
+
+\begin{table}[H]\centering\small
+\caption{Ошибки и согласованность по валентности (V) и активации (A)}\label{tab:reg}
+\begin{tabular}{@{}lrrrrr@{}}\toprule
+Вариант & Ось & MSE & MAE & r & CCC \\\midrule
+Геометрия / вал. & A & 0,0492 & 0,1870 & 0,1935 & 0,0485 \\
+Геометрия / вал. & V & 0,1284 & 0,2839 & 0,1026 & 0,0396 \\
+Геометрия / тест & A & 0,0485 & 0,1793 & -0,0474 & -0,0128 \\
+Геометрия / тест & V & 0,1341 & 0,3051 & 0,3172 & 0,1270 \\
+\bottomrule\end{tabular}\end{table}
+
+
+
+\begin{table}[H]\centering\small
+\caption{Доля ошибок меньше 0,1 и величина превышения порога}\label{tab:threshold}
+\begin{tabular}{@{}lrrrr@{}}\toprule
+Вариант & Ось & Доля & Среднее & Ст. откл. \\\midrule
+Геометрия / вал. & A & 0,2699 & 0,1387 & 0,0969 \\
+Геометрия / вал. & V & 0,2522 & 0,2610 & 0,2008 \\
+Геометрия / тест & A & 0,3532 & 0,1476 & 0,1082 \\
+Геометрия / тест & V & 0,2202 & 0,2755 & 0,1731 \\
+\bottomrule\end{tabular}\end{table}
+
+
+\begin{figure}[H]\centering\includegraphics[width=0.9\linewidth]{omg_regression.png}\caption{OMG. Регрессия по геометрии лица на локальном тесте}\label{fig:ridge}\end{figure}
+
+\section{Анализ и обсуждение результатов}
+На RAVDESS геометрия с логистической регрессией даёт клиповую Accuracy 0,3929, а расстояния — 0,3750. По Macro-F1 небольшое преимущество получили расстояния (0,3906 против 0,3894). Различие между критериями связано с тем, как учитываются ошибки по отдельным классам.
+
+Для OMG выбор модели зависит от состава выборки. На локальном тесте по медиане кодов наибольший Macro-F1 показали расстояния с логистической регрессией (0,2208). Я сохранил в качестве основного варианта Extra Trees, поскольку выбрал его до оценки на тесте. Поклассовые результаты приведены в приложении A.
+
+Усреднение вероятностей у Extra Trees повысило тестовый Macro-F1 с 0,1433 до 0,1773. Для динамических признаков изменение оказалось больше — с 0,1757 до 0,2405. Медиана зависит от порядка числовых кодов, хотя у категорий эмоций нет естественного порядка.
+
+На тесте CCC равен −0,0128 для активации и 0,1270 для валентности. Одной геометрии лица оказалось недостаточно для точной оценки обеих координат. При трёх примерах surprise каждый верно распознанный клип меняет полноту на треть.
+
+\frontsection{Заключение}
+Для каждого корпуса я сравнил пять классификаторов на двух уровнях. На RAVDESS лучшим по клиповому Macro-F1 оказался вариант с расстояниями. На OMG выбранный по валидации ансамбль часто путал радость и нейтральное состояние. При переходе к новым источникам видео итоговая оценка заметно снизилась.
+
+\frontsection{Воспроизводимость эксперимента}
+\begingroup\sloppy В \path{Lab_02/code/main.py} заданы признаки лица и правила объединения прогнозов по кадрам. Для OMG я выполнил в каталоге \path{OMG_retrain} команду \texttt{python classical.py 2} со списками из \path{shared_datasets/OMG_holdout_v1}. В \path{OMG_retrain/Lab_02} сохранены метрики в формате JSON и прогнозы в NPZ для проверки по кадрам и клипам. Результаты RAVDESS приведены в \path{Lab_02/results/metrics.json}.\par\endgroup
+
+\renewcommand{\refname}{Список использованных источников}\addcontentsline{toc}{section}{Список использованных источников}\begin{thebibliography}{9}
+\bibitem{guide} Практические задания по курсу «Нейронные сети». Задание 2. Методические материалы курса.
+\bibitem{rav} Livingstone S. R., Russo F. A. The Ryerson Audio-Visual Database of Emotional Speech and Song (RAVDESS). PLOS ONE. 2018. Vol. 13, no. 5. e0196391.\par\url{https://doi.org/10.1371/journal.pone.0196391}
+\bibitem{omg} Barros P. et al. The OMG-Emotion Behavior Dataset. 2018. arXiv:1803.05434.\par\url{https://arxiv.org/abs/1803.05434}
+\bibitem{sk} scikit-learn 1.7. LogisticRegression. Документация API.\par\url{https://scikit-learn.org/1.7/modules/linear_model.html}
+\bibitem{et} Geurts P., Ernst D., Wehenkel L. Extremely randomized trees. Machine Learning. 2006. Vol. 63. P. 3--42.\par\url{https://doi.org/10.1007/s10994-006-6226-1}
+\end{thebibliography}
+
+\appendix
+\section{Показатели по классам на уровне клипов}\label{app:class2}
+В таблицах 5–9 приведены тестовые результаты RAVDESS, в таблицах 10–14 — результаты на 218 тестовых клипах OMG. Для каждого клипа взята медиана предсказанных кодов. Столбец n содержит число клипов истинного класса.
+
+\begin{table}[H]\centering\small
+\caption{RAVDESS. Расстояния + LR на уровне клипов}\label{tab:ravdess0}
+\begin{tabular}{@{}lrrrr@{}}\toprule
+Класс & Precision & Recall & F1 & $n$ \\\midrule
+calm & 0,3721 & 0,5000 & 0,4267 & 32 \\
+happy & 0,6364 & 0,6562 & 0,6462 & 32 \\
+sad & 0,3913 & 0,2812 & 0,3273 & 32 \\
+angry & 0,6923 & 0,2812 & 0,4000 & 32 \\
+fearful & 0,1507 & 0,3438 & 0,2095 & 32 \\
+disgust & 0,8000 & 0,3750 & 0,5106 & 32 \\
+surprised & 0,2500 & 0,1875 & 0,2143 & 32 \\
+\bottomrule\end{tabular}\end{table}
+
+
+\begin{table}[H]\centering\small
+\caption{RAVDESS. Геометрия + LR на уровне клипов}\label{tab:ravdess1}
+\begin{tabular}{@{}lrrrr@{}}\toprule
+Класс & Precision & Recall & F1 & $n$ \\\midrule
+calm & 0,4545 & 0,4688 & 0,4615 & 32 \\
+happy & 0,5897 & 0,7188 & 0,6479 & 32 \\
+sad & 0,3250 & 0,4062 & 0,3611 & 32 \\
+angry & 0,4000 & 0,2500 & 0,3077 & 32 \\
+fearful & 0,2200 & 0,3438 & 0,2683 & 32 \\
+disgust & 0,4762 & 0,3125 & 0,3774 & 32 \\
+surprised & 0,3810 & 0,2500 & 0,3019 & 32 \\
+\bottomrule\end{tabular}\end{table}
+
+
+\begin{table}[H]\centering\small
+\caption{RAVDESS. Геометрия + PCA + LR на уровне клипов}\label{tab:ravdess2}
+\begin{tabular}{@{}lrrrr@{}}\toprule
+Класс & Precision & Recall & F1 & $n$ \\\midrule
+calm & 0,4545 & 0,4688 & 0,4615 & 32 \\
+happy & 0,5897 & 0,7188 & 0,6479 & 32 \\
+sad & 0,3333 & 0,4062 & 0,3662 & 32 \\
+angry & 0,4444 & 0,2500 & 0,3200 & 32 \\
+fearful & 0,2075 & 0,3438 & 0,2588 & 32 \\
+disgust & 0,5000 & 0,3438 & 0,4074 & 32 \\
+surprised & 0,3500 & 0,2188 & 0,2692 & 32 \\
+\bottomrule\end{tabular}\end{table}
+
+
+\begin{table}[H]\centering\small
+\caption{RAVDESS. Геометрия + ET на уровне клипов}\label{tab:ravdess3}
+\begin{tabular}{@{}lrrrr@{}}\toprule
+Класс & Precision & Recall & F1 & $n$ \\\midrule
+calm & 0,1600 & 0,1250 & 0,1404 & 32 \\
+happy & 0,7188 & 0,7188 & 0,7188 & 32 \\
+sad & 0,1379 & 0,1250 & 0,1311 & 32 \\
+angry & 0,4000 & 0,2500 & 0,3077 & 32 \\
+fearful & 0,0926 & 0,1562 & 0,1163 & 32 \\
+disgust & 0,2750 & 0,3438 & 0,3056 & 32 \\
+surprised & 0,2500 & 0,1875 & 0,2143 & 32 \\
+\bottomrule\end{tabular}\end{table}
+
+
+\begin{table}[H]\centering\small
+\caption{RAVDESS. Динамика + LR на уровне клипов}\label{tab:ravdess4}
+\begin{tabular}{@{}lrrrr@{}}\toprule
+Класс & Precision & Recall & F1 & $n$ \\\midrule
+calm & 0,3939 & 0,4062 & 0,4000 & 32 \\
+happy & 0,5526 & 0,6562 & 0,6000 & 32 \\
+sad & 0,2432 & 0,2812 & 0,2609 & 32 \\
+angry & 0,3750 & 0,1875 & 0,2500 & 32 \\
+fearful & 0,1724 & 0,3125 & 0,2222 & 32 \\
+disgust & 0,5263 & 0,3125 & 0,3922 & 32 \\
+surprised & 0,3478 & 0,2500 & 0,2909 & 32 \\
+\bottomrule\end{tabular}\end{table}
+
+
+\begin{table}[H]\centering\small
+\caption{OMG, локальный тест. Расстояния + LR, клипы}\label{tab:det10}
+\begin{tabular}{@{}lrrrr@{}}\toprule
+Класс & Precision & Recall & F1 & n \\\midrule
+anger & 0,2222 & 0,0769 & 0,1143 & 26 \\
+disgust & 0,0000 & 0,0000 & 0,0000 & 11 \\
+fear & 0,1379 & 0,8000 & 0,2353 & 5 \\
+happy & 0,5667 & 0,2698 & 0,3656 & 63 \\
+neutral & 0,4875 & 0,5821 & 0,5306 & 67 \\
+sad & 0,3243 & 0,2791 & 0,3000 & 43 \\
+surprise & 0,0000 & 0,0000 & 0,0000 & 3 \\
+\bottomrule\end{tabular}\end{table}
+
+
+
+\begin{table}[H]\centering\small
+\caption{OMG, локальный тест. Геометрия + LR, клипы}\label{tab:det11}
+\begin{tabular}{@{}lrrrr@{}}\toprule
+Класс & Precision & Recall & F1 & n \\\midrule
+anger & 0,0000 & 0,0000 & 0,0000 & 26 \\
+disgust & 0,0000 & 0,0000 & 0,0000 & 11 \\
+fear & 0,0000 & 0,0000 & 0,0000 & 5 \\
+happy & 0,5161 & 0,2540 & 0,3404 & 63 \\
+neutral & 0,4479 & 0,6418 & 0,5276 & 67 \\
+sad & 0,2903 & 0,2093 & 0,2432 & 43 \\
+surprise & 0,0000 & 0,0000 & 0,0000 & 3 \\
+\bottomrule\end{tabular}\end{table}
+
+
+
+\begin{table}[H]\centering\small
+\caption{OMG, локальный тест. PCA + LR, клипы}\label{tab:det12}
+\begin{tabular}{@{}lrrrr@{}}\toprule
+Класс & Precision & Recall & F1 & n \\\midrule
+anger & 0,0000 & 0,0000 & 0,0000 & 26 \\
+disgust & 0,0000 & 0,0000 & 0,0000 & 11 \\
+fear & 0,0526 & 0,2000 & 0,0833 & 5 \\
+happy & 0,5161 & 0,2540 & 0,3404 & 63 \\
+neutral & 0,4556 & 0,6119 & 0,5223 & 67 \\
+sad & 0,3889 & 0,3256 & 0,3544 & 43 \\
+surprise & 0,0000 & 0,0000 & 0,0000 & 3 \\
+\bottomrule\end{tabular}\end{table}
+
+
+
+\begin{table}[H]\centering\small
+\caption{OMG, локальный тест. Геометрия + ET, клипы}\label{tab:det13}
+\begin{tabular}{@{}lrrrr@{}}\toprule
+Класс & Precision & Recall & F1 & n \\\midrule
+anger & 0,0000 & 0,0000 & 0,0000 & 26 \\
+disgust & 1,0000 & 0,0909 & 0,1667 & 11 \\
+fear & 0,0000 & 0,0000 & 0,0000 & 5 \\
+happy & 0,3140 & 0,4286 & 0,3624 & 63 \\
+neutral & 0,3868 & 0,6119 & 0,4740 & 67 \\
+sad & 0,0000 & 0,0000 & 0,0000 & 43 \\
+surprise & 0,0000 & 0,0000 & 0,0000 & 3 \\
+\bottomrule\end{tabular}\end{table}
+
+
+
+\begin{table}[H]\centering\small
+\caption{OMG, локальный тест. Динамика + LR, клипы}\label{tab:det14}
+\begin{tabular}{@{}lrrrr@{}}\toprule
+Класс & Precision & Recall & F1 & n \\\midrule
+anger & 0,3333 & 0,0385 & 0,0690 & 26 \\
+disgust & 0,0000 & 0,0000 & 0,0000 & 11 \\
+fear & 0,0000 & 0,0000 & 0,0000 & 5 \\
+happy & 0,4706 & 0,2540 & 0,3299 & 63 \\
+neutral & 0,4941 & 0,6269 & 0,5526 & 67 \\
+sad & 0,3056 & 0,2558 & 0,2785 & 43 \\
+surprise & 0,0000 & 0,0000 & 0,0000 & 3 \\
+\bottomrule\end{tabular}\end{table}
+
+\end{document}

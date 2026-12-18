@@ -1,0 +1,19 @@
+{
+  "dataset": "omg",
+  "task": "frame",
+  "seed": 1234,
+  "epochs": 15,
+  "batch_size": 128,
+  "decode_workers": 8,
+  "image_size": 128,
+  "learning_rate": 0.001,
+  "weight_decay": 0.0005,
+  "variants": {
+    "mse": {
+      "loss": "mse"
+    },
+    "ccc": {
+      "loss": "ccc"
+    }
+  }
+}

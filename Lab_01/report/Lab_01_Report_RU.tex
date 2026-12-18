@@ -1,0 +1,339 @@
+
+\documentclass[12pt,a4paper]{article}
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\setmonofont{Courier New}
+\usepackage[russian]{babel}
+\usepackage[left=30mm,right=15mm,top=20mm,bottom=20mm]{geometry}
+\usepackage{amsmath,graphicx,booktabs,url,float,xcolor}
+\graphicspath{{assets/}}
+\urlstyle{same}
+\setlength{\emergencystretch}{2em}
+\setlength{\parindent}{1.25cm}
+\setlength{\parskip}{0pt}
+\setlength{\tabcolsep}{5pt}
+\setcounter{tocdepth}{1}
+\let\ReportNormal\normalsize
+\renewcommand{\normalsize}{\ReportNormal\fontsize{14}{21}\selectfont}
+\newcommand{\CodeSpace}{\hspace*{.59em}}
+\newcommand{\CodeReserve}{\par\ifdim\dimexpr\pagegoal-\pagetotal\relax<70pt\newpage\fi}
+\newcommand{\frontsection}[1]{\section*{#1}\addcontentsline{toc}{section}{#1}}
+\input{cover_fields.tex}
+\begin{document}
+
+\begin{titlepage}
+% Координаты строк отсчитываются от верхней строки титульного листа.
+\setlength{\unitlength}{1bp}
+\newcommand{\CoverCenter}[2]{\put(241,-#1){\makebox[0pt][c]{#2}}}
+\newcommand{\CoverText}[3]{\put(#1,-#2){\makebox[0pt][l]{#3}}}
+\newcommand{\CoverRule}[1]{\put(0,-#1){\rule{482bp}{.45bp}}}
+\newcommand{\SignHere}[1]{%
+  \put(332,-#1){\rule{64bp}{.3bp}}%
+  \put(414,-#1){\rule{64bp}{.3bp}}}
+\newcommand{\SignLabels}[1]{%
+  \put(364,-#1){\makebox[0pt][c]{\textbf{Подпись}}}%
+  \put(446,-#1){\makebox[0pt][c]{\textbf{Дата}}}}
+\setlength{\topskip}{10.3bp}
+\noindent\hspace*{-10mm}%
+\begin{picture}(482,0)
+\fontsize{12bp}{14.5bp}\selectfont
+\CoverCenter{0}{Министерство образования и науки Российской Федерации}
+\CoverCenter{25}{федеральное государственное автономное образовательное учреждение}
+\CoverCenter{39.5}{высшего образования}
+\CoverCenter{64.5}{\textbf{«НАЦИОНАЛЬНЫЙ ИССЛЕДОВАТЕЛЬСКИЙ}}
+\CoverCenter{79}{\textbf{ТОМСКИЙ ПОЛИТЕХНИЧЕСКИЙ УНИВЕРСИТЕТ»}}
+\CoverRule{89.5}
+\CoverText{0}{112}{\textbf{Школа:} \SchoolField}
+\CoverText{0}{131}{\textbf{Направление подготовки:} \ProgrammeField}
+\CoverText{0}{150}{\textbf{Дисциплина:} \CourseField}
+\CoverCenter{270}{\fontsize{18bp}{21bp}\selectfont\textbf{ОТЧЕТ}}
+\fontsize{14.5bp}{17bp}\selectfont
+\CoverCenter{296}{по практическому заданию №~1}
+\CoverCenter{336}{\textbf{Тема работы:}}
+\CoverCenter{361}{Визуализация многомерных данных}
+\fontsize{12bp}{14bp}\selectfont
+\CoverText{0}{473}{\textbf{Обучающийся}}
+\fontsize{11bp}{13bp}\selectfont
+\CoverText{0}{493}{\textbf{Группа}}
+\CoverText{94.5}{493}{\textbf{ФИО}}
+\SignLabels{493}
+\CoverRule{500.5}
+\CoverText{0}{516}{\GroupField}
+\CoverText{94.5}{516}{\StudentField}
+\SignHere{515.5}
+\CoverText{0}{549.5}{\fontsize{12bp}{14bp}\selectfont\textbf{Преподаватель}}
+\CoverText{0}{569}{\textbf{Должность}}
+\CoverText{146.5}{569}{\textbf{ФИО}}
+\SignLabels{569}
+\CoverRule{576.5}
+\CoverText{0}{592}{\PositionField}
+\CoverText{0}{605.5}{(\DepartmentField)}
+\CoverText{146.5}{592}{\TeacherField}
+\SignHere{591.5}
+\CoverCenter{717}{\fontsize{12bp}{14bp}\selectfont Томск, 2026}
+\end{picture}\par
+\end{titlepage}
+\setcounter{page}{2}\tableofcontents\clearpage
+
+\frontsection{Введение}
+Запись выражения лица представляет собой последовательность измерений. Даже если использовать только координаты ориентиров, один кадр задаёт 136 чисел, а клипы имеют разную длительность. Для визуального сравнения эмоций сначала требуется определить, что считать объектом и сходством объектов. В этой работе объектом является целый клип, а его представление строится по последовательности 68 точек. Это позволяет сопоставлять записи независимо от числа кадров и отдельно анализировать вклад нормализации и временных характеристик.
+
+Две координаты проекции служат инструментом разведочного анализа. PCA характеризует направления наибольшей дисперсии, t-SNE стремится сохранить вероятностную структуру локальных соседств. Качество обеих карт оценивается по одним и тем же объектам. Метки эмоций применяются при раскраске и расчёте силуэта.
+
+\section{Цель и задачи лабораторной работы}
+В задании 1 методических указаний предложено построить признаки по ключевым точкам, учесть последовательность кадров, реализовать t-SNE на PyTorch и сравнить его с PCA \cite{guide}. В работе сопоставлены три представления клипа. Для каждого получены две двумерные карты, рассчитаны показатели разделимости по категориям и сохранения соседей, сохранены координаты точек и история KL-дивергенции.
+
+\section{Теоретические основы}
+\subsection{Линейная проекция PCA}
+Пусть $X$ имеет $n$ строк-клипов и $d$ столбцов-признаков после стандартизации. Ковариационная матрица центрированных данных имеет вид $C=X^\mathsf{T}X/(n-1)$. Вектор первой компоненты определяется максимумом $w^\mathsf{T}Cw$ при $\|w\|_2=1$. Из условия Лагранжа получается $Cw=\lambda w$. Вторая ось ортогональна первой и соответствует следующему собственному значению. Проекция $X[w_1,w_2]$ сохраняет максимально возможную суммарную дисперсию среди ортогональных линейных двумерных проекций. Доля оси $r_k=\lambda_k/\sum_j\lambda_j$ показывает вклад этой оси в общую дисперсию; сумма $r_1+r_2$ характеризует полноту линейной карты. При обучении PCA информация о классах отсутствует, поэтому доля дисперсии и степень разделения эмоций отвечают на разные вопросы.
+
+\subsection{Вероятности соседства и критерий t-SNE}
+В t-SNE \cite{tsne} для каждого клипа $i$ задаются вероятности выбора другого клипа $j$:
+\[
+p_{j|i}=\frac{\exp(-\beta_i\|x_i-x_j\|^2)}
+{\sum_{\ell\ne i}\exp(-\beta_i\|x_i-x_\ell\|^2)},\qquad
+H_i=-\sum_{j\ne i}p_{j|i}\ln p_{j|i}.
+\]
+Индивидуальная ширина ядра определяется через $\beta_i=1/(2\sigma_i^2)$. Перплексия $\exp H_i$ описывает эффективное число соседей. Бинарный поиск увеличивает $\beta_i$ при избыточной энтропии и уменьшает её при недостаточной. После симметризации $p_{ij}=(p_{j|i}+p_{i|j})/(2n)$ и $\sum_{i\ne j}p_{ij}=1$.
+
+Для координат $y_i\in\mathbf{R}^2$ используется ядро Стьюдента с одной степенью свободы:
+\[
+w_{ij}=(1+\|y_i-y_j\|^2)^{-1},\quad
+Z=\sum_{i\ne j}w_{ij},\quad q_{ij}=w_{ij}/Z.
+\]
+Тяжёлый хвост $w_{ij}$ даёт возможность разнести точки на плоскости при сохранении сильных локальных связей. Цель $\mathrm{KL}(P\Vert Q)=\sum_{i\ne j}p_{ij}\ln(p_{ij}/q_{ij})$ особенно чувствительна к парам с большим $p_{ij}$ и малым $q_{ij}$. В коде она записана через $\sum p_{ij}\ln p_{ij}-\sum p_{ij}\ln w_{ij}+\ln Z$. На первых шагах множитель $\alpha=4$ применяется только к члену $-\sum p_{ij}\ln w_{ij}$. В историю после обновления координат записывается обычная KL при $\alpha=1$.
+
+\subsection{Два критерия качества}
+Для точки $i$ величина $a_i$ есть среднее расстояние до других объектов её класса, а $b_i$ --- наименьшее среднее расстояние до объектов другого класса. Силуэт $s_i=(b_i-a_i)/\max(a_i,b_i)$ усредняется по клипам. Отрицательное $s_i$ означает, что в среднем ближайший альтернативный класс оказался ближе собственного. Отрицательное среднее отражает преобладание таких вкладов по величине и допускает отдельные хорошо разделённые группы.
+
+Trustworthiness при $k$ проверяет, насколько новые соседи в проекции были далеки в исходном пространстве. Если $U_k(i)$ содержит соседей проекции, отсутствовавших в исходной первой $k$-ке, а $r(i,j)$ есть исходный ранг, то
+\[
+T(k)=1-\frac{2\sum_i\sum_{j\in U_k(i)}(r(i,j)-k)}
+{nk(2n-3k-1)}.
+\]
+Метрика вычисляется без меток. Близость $T(10)$ к единице совместима с сильным перекрытием классов.
+
+\section{Исходные данные и предварительная обработка}
+Использован учебный список RAVDESS \cite{rav} с предварительно записанными координатами. После исключения \textit{neutral} осталось 1120 клипов и 31\,011 кадров. Каждый из семи классов (\textit{calm, happy, sad, angry, fearful, disgust, surprised}) представлен 160 клипами. Для последовательностей с цифровыми именами кадров парсер сортирует их по числовому значению. У каждого клипа одна точка на карте, поэтому длинный клип не получает больший вес при подсчёте средних метрик. Визуализация выполнялась на учебной части и не образует тест классификатора.
+
+В baseline для каждого из 68 ориентиров вычисляется расстояние до точки с индексом 30, затем берётся среднее по кадрам. Сдвиг всех координат кадра сокращается при вычитании. Расстояние инвариантно к плоскому повороту, но меняется при масштабе лица. Для temporal и expression в каждом кадре начало координат переносится в ту же опорную точку, направление между центрами глаз задаёт ось $x$, перпендикуляр --- ось $y$. Обе координаты делятся на межглазное расстояние $d$, ограниченное снизу $10^{-6}$. В сокращённом виде $z_j=(p_j-p_{30})[e_x,e_y]/d$.
+
+В temporal вектор кадра содержит 136 нормированных координат и 16 расстояний выбранных пар точек. Для каждого из 152 компонентов вычисляются среднее, стандартное отклонение и средний модуль соседних разностей. При одном кадре последний блок нулевой. В expression оставлены 16 расстояний и две статистики, что даёт 32 координаты. Из вектора клипа вычитается средний вектор клипов того же актёра, определяемого первой частью пути. Это использует все доступные клипы данного актёра в исследуемой части и предполагает возможность оценить актёрский профиль. Для всех трёх представлений применяется отдельная стандартизация по столбцам.
+
+\section{Методика и программная реализация}
+\subsection{Переход от кадров к клипу}
+Функция нормализации принимает массив кадров с последними размерностями $68\times2$. Оси формируются покадрово. После умножения на базис и деления на масштаб геометрические расстояния вычисляются уже в общей системе координат.
+
+\CodeReserve\medskip\noindent\textbf{Листинг 1. Нормирование системы координат лица}\par
+\noindent{\small\texttt{tools/course\_data.py} · \texttt{aligned\_landmarks}}\par\nopagebreak
+\begingroup\shorthandoff{"}\ttfamily\fontsize{9.4}{12}\selectfont\setlength{\parskip}{0pt}\raggedright
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par\nopagebreak
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{123}}\hspace{1em}{\color[HTML]{2452A0}def}{\color[HTML]{263653}\CodeSpace{}aligned\_landmarks(points):}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{124}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}eyes\CodeSpace{}=\CodeSpace{}points[:,\CodeSpace{}}{\color[HTML]{803786}42}{\color[HTML]{263653}:}{\color[HTML]{803786}48}{\color[HTML]{263653}].mean(}{\color[HTML]{803786}1}{\color[HTML]{263653})\CodeSpace{}-\CodeSpace{}points[:,\CodeSpace{}}{\color[HTML]{803786}36}{\color[HTML]{263653}:}{\color[HTML]{803786}42}{\color[HTML]{263653}].mean(}{\color[HTML]{803786}1}{\color[HTML]{263653})}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{125}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}size\CodeSpace{}=\CodeSpace{}np.maximum(np.linalg.norm(eyes,\CodeSpace{}axis=}{\color[HTML]{803786}1}{\color[HTML]{263653}),\CodeSpace{}}{\color[HTML]{803786}1e-6}{\color[HTML]{263653})}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{126}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}x\_axis\CodeSpace{}=\CodeSpace{}eyes\CodeSpace{}/\CodeSpace{}size[:,\CodeSpace{}}{\color[HTML]{2452A0}None}{\color[HTML]{263653}]}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{127}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}y\_axis\CodeSpace{}=\CodeSpace{}np.stack((-x\_axis[:,\CodeSpace{}}{\color[HTML]{803786}1}{\color[HTML]{263653}],\CodeSpace{}x\_axis[:,\CodeSpace{}}{\color[HTML]{803786}0}{\color[HTML]{263653}]),\CodeSpace{}axis=}{\color[HTML]{803786}1}{\color[HTML]{263653})}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{128}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}centered\CodeSpace{}=\CodeSpace{}points\CodeSpace{}-\CodeSpace{}points[:,\CodeSpace{}}{\color[HTML]{803786}30}{\color[HTML]{263653}:}{\color[HTML]{803786}31}{\color[HTML]{263653}]}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{129}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}axes\CodeSpace{}=\CodeSpace{}np.stack((x\_axis,\CodeSpace{}y\_axis),\CodeSpace{}axis=-}{\color[HTML]{803786}1}{\color[HTML]{263653})}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{130}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}return}{\color[HTML]{263653}\CodeSpace{}(centered\CodeSpace{}@\CodeSpace{}axes)\CodeSpace{}/\CodeSpace{}size[:,\CodeSpace{}}{\color[HTML]{2452A0}None}{\color[HTML]{263653},\CodeSpace{}}{\color[HTML]{2452A0}None}{\color[HTML]{263653}]}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par
+\endgroup\smallskip
+
+Два фрагмента \texttt{calc\_features} показывают сначала агрегацию по времени, затем обработку всей матрицы. На этапе центрирования актёрские средние считаются до общей стандартизации. Такое упорядочение отделяет индивидуальную составляющую векторов от общего масштаба столбцов.
+
+\CodeReserve\medskip\noindent\textbf{Листинг 2. Три варианта признаков клипа}\par
+\noindent{\small\texttt{Lab\_01/code/dataviz.py} · \texttt{calc\_features}}\par\nopagebreak
+\begingroup\shorthandoff{"}\ttfamily\fontsize{9.4}{12}\selectfont\setlength{\parskip}{0pt}\raggedright
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par\nopagebreak
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{31}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}for}{\color[HTML]{263653}\CodeSpace{}clip\CodeSpace{}}{\color[HTML]{2452A0}in}{\color[HTML]{263653}\CodeSpace{}clips:}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{32}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}if}{\color[HTML]{263653}\CodeSpace{}family\CodeSpace{}==\CodeSpace{}}{\color[HTML]{8A3A24}"baseline"}{\color[HTML]{263653}:}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{33}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}distances\CodeSpace{}=\CodeSpace{}np.linalg.norm(clip.landmarks\CodeSpace{}-\CodeSpace{}clip.landmarks}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}[:,\CodeSpace{}}{\color[HTML]{803786}30}{\color[HTML]{263653}:}{\color[HTML]{803786}31}{\color[HTML]{263653}],\CodeSpace{}axis=}{\color[HTML]{803786}2}{\color[HTML]{263653})}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{34}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}features.append(distances.mean(}{\color[HTML]{803786}0}{\color[HTML]{263653}))}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{35}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}else}{\color[HTML]{263653}:}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{36}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}frame\_features\CodeSpace{}=\CodeSpace{}geometry(clip.landmarks)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{37}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}if}{\color[HTML]{263653}\CodeSpace{}family\CodeSpace{}==\CodeSpace{}}{\color[HTML]{8A3A24}"expression"}{\color[HTML]{263653}:}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{38}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}regional\_distances\CodeSpace{}=\CodeSpace{}frame\_features[:,\CodeSpace{}-}{\color[HTML]{803786}16}{\color[HTML]{263653}:]}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{39}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}features.append(np.concatenate((regional\_distances.mea}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}n(}{\color[HTML]{803786}0}{\color[HTML]{263653}),\CodeSpace{}regional\_distances.std(}{\color[HTML]{803786}0}{\color[HTML]{263653}))))}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{40}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}else}{\color[HTML]{263653}:}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{41}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}velocity\CodeSpace{}=\CodeSpace{}np.diff(frame\_features,\CodeSpace{}axis=}{\color[HTML]{803786}0}{\color[HTML]{263653})}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{42}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}motion\CodeSpace{}=\CodeSpace{}np.abs(velocity).mean(}{\color[HTML]{803786}0}{\color[HTML]{263653})\CodeSpace{}}{\color[HTML]{2452A0}if}{\color[HTML]{263653}\CodeSpace{}len(velocity)\CodeSpace{}}{\color[HTML]{2452A0}els}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{2452A0}e}{\color[HTML]{263653}\CodeSpace{}np.zeros(frame\_features.shape[}{\color[HTML]{803786}1}{\color[HTML]{263653}])}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{43}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}features.append(np.concatenate((frame\_features.mean(}{\color[HTML]{803786}0}{\color[HTML]{263653})}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653},\CodeSpace{}frame\_features.std(}{\color[HTML]{803786}0}{\color[HTML]{263653}),\CodeSpace{}motion)))}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par
+\endgroup\smallskip
+
+\CodeReserve\medskip\noindent\textbf{Листинг 3. Центрирование по актёрам и стандартизация}\par
+\noindent{\small\texttt{Lab\_01/code/dataviz.py} · \texttt{calc\_features}}\par\nopagebreak
+\begingroup\shorthandoff{"}\ttfamily\fontsize{9.4}{12}\selectfont\setlength{\parskip}{0pt}\raggedright
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par\nopagebreak
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{44}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}matrix\CodeSpace{}=\CodeSpace{}np.stack(features)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{45}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}if}{\color[HTML]{263653}\CodeSpace{}family\CodeSpace{}==\CodeSpace{}}{\color[HTML]{8A3A24}"expression"}{\color[HTML]{263653}:}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{46}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}actors\CodeSpace{}=\CodeSpace{}np.array([clip.name.partition(}{\color[HTML]{8A3A24}"/"}{\color[HTML]{263653})[}{\color[HTML]{803786}0}{\color[HTML]{263653}]\CodeSpace{}}{\color[HTML]{2452A0}for}{\color[HTML]{263653}\CodeSpace{}clip\CodeSpace{}}{\color[HTML]{2452A0}in}{\color[HTML]{263653}\CodeSpace{}cli}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}ps])}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{47}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}for}{\color[HTML]{263653}\CodeSpace{}actor\CodeSpace{}}{\color[HTML]{2452A0}in}{\color[HTML]{263653}\CodeSpace{}np.unique(actors):}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{48}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}matches\CodeSpace{}=\CodeSpace{}actors\CodeSpace{}==\CodeSpace{}actor}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{49}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}matrix[matches]\CodeSpace{}-=\CodeSpace{}matrix[matches].mean(axis=}{\color[HTML]{803786}0}{\color[HTML]{263653})}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{50}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}return}{\color[HTML]{263653}\CodeSpace{}StandardScaler().fit\_transform(matrix).astype(np.float32)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par
+\endgroup\smallskip
+
+\subsection{Построение матриц и оптимизация}
+Диагональные элементы расстояний исключаются при вычислении условного распределения. Векторизованный поиск хранит отдельные границы $\beta_i$ для всех клипов и выполняет 50 итераций.
+
+\CodeReserve\medskip\noindent\textbf{Листинг 4. Высокомерные вероятности соседства}\par
+\noindent{\small\texttt{Lab\_01/code/tsne.py} · \texttt{high\_dimensional\_affinities}}\par\nopagebreak
+\begingroup\shorthandoff{"}\ttfamily\fontsize{9.4}{12}\selectfont\setlength{\parskip}{0pt}\raggedright
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par\nopagebreak
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{7}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}distances\CodeSpace{}=\CodeSpace{}torch.cdist(features,\CodeSpace{}features).square()}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{8}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}diagonal\CodeSpace{}=\CodeSpace{}torch.eye(len(features),\CodeSpace{}device=features.device,\CodeSpace{}dtype=}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}torch.bool)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{9}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}distances\CodeSpace{}=\CodeSpace{}distances.masked\_fill(diagonal,\CodeSpace{}float(}{\color[HTML]{8A3A24}"inf"}{\color[HTML]{263653}))}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{10}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}log\_perplexity\CodeSpace{}=\CodeSpace{}torch.log(features.new\_tensor(perplexity))}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{11}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}low\CodeSpace{}=\CodeSpace{}torch.zeros\_like(distances[:,\CodeSpace{}:}{\color[HTML]{803786}1}{\color[HTML]{263653}])}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{12}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}high\CodeSpace{}=\CodeSpace{}torch.full\_like(low,\CodeSpace{}}{\color[HTML]{803786}1e6}{\color[HTML]{263653})}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{13}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}for}{\color[HTML]{263653}\CodeSpace{}\_\CodeSpace{}}{\color[HTML]{2452A0}in}{\color[HTML]{263653}\CodeSpace{}range(}{\color[HTML]{803786}50}{\color[HTML]{263653}):}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{14}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}beta\CodeSpace{}=\CodeSpace{}(low\CodeSpace{}+\CodeSpace{}high)\CodeSpace{}/\CodeSpace{}}{\color[HTML]{803786}2}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{15}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}probabilities\CodeSpace{}=\CodeSpace{}torch.softmax(-beta\CodeSpace{}*\CodeSpace{}distances,\CodeSpace{}dim=}{\color[HTML]{803786}1}{\color[HTML]{263653})}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{16}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}entropy\CodeSpace{}=\CodeSpace{}-(probabilities\CodeSpace{}*\CodeSpace{}probabilities.clamp\_min(}{\color[HTML]{803786}1e-20}{\color[HTML]{263653}).log}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}()).sum(}{\color[HTML]{803786}1}{\color[HTML]{263653},\CodeSpace{}keepdim=}{\color[HTML]{2452A0}True}{\color[HTML]{263653})}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{17}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}low\CodeSpace{}=\CodeSpace{}torch.where(entropy\CodeSpace{}\textgreater{}\CodeSpace{}log\_perplexity,\CodeSpace{}beta,\CodeSpace{}low)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{18}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}high\CodeSpace{}=\CodeSpace{}torch.where(entropy\CodeSpace{}\textgreater{}\CodeSpace{}log\_perplexity,\CodeSpace{}high,\CodeSpace{}beta)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{19}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}symmetric\CodeSpace{}=\CodeSpace{}probabilities\CodeSpace{}+\CodeSpace{}probabilities.T}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{20}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}return}{\color[HTML]{263653}\CodeSpace{}symmetric\CodeSpace{}/\CodeSpace{}symmetric.sum()}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par
+\endgroup\smallskip
+
+На плоскости расстояния получены по формуле $\|y_i\|^2+\|y_j\|^2-2y_i^\mathsf{T}y_j$. Отсечение отрицательного округления и нижние границы аргументов логарифмов используются для вычислительной устойчивости. Диагональ ядра равна нулю.
+
+\CodeReserve\medskip\noindent\textbf{Листинг 5. Ядро Стьюдента и функция цели}\par
+\noindent{\small\texttt{Lab\_01/code/tsne.py} · \texttt{TSNE.forward}}\par\nopagebreak
+\begingroup\shorthandoff{"}\ttfamily\fontsize{9.4}{12}\selectfont\setlength{\parskip}{0pt}\raggedright
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par\nopagebreak
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{28}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}def}{\color[HTML]{263653}\CodeSpace{}forward(self,\CodeSpace{}affinities,\CodeSpace{}exaggeration=}{\color[HTML]{803786}1.0}{\color[HTML]{263653}):}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{29}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}y\CodeSpace{}=\CodeSpace{}self.embedding}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{30}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}square\_norm\CodeSpace{}=\CodeSpace{}y.square().sum(}{\color[HTML]{803786}1}{\color[HTML]{263653})}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{31}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}distances\CodeSpace{}=\CodeSpace{}(square\_norm[:,\CodeSpace{}}{\color[HTML]{2452A0}None}{\color[HTML]{263653}]\CodeSpace{}+\CodeSpace{}square\_norm[}{\color[HTML]{2452A0}None}{\color[HTML]{263653},\CodeSpace{}:]\CodeSpace{}-\CodeSpace{}}{\color[HTML]{803786}2}{\color[HTML]{263653}\CodeSpace{}*}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}(y\CodeSpace{}@\CodeSpace{}y.T)).clamp\_min(}{\color[HTML]{803786}0}{\color[HTML]{263653})}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{32}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}diagonal\CodeSpace{}=\CodeSpace{}torch.eye(len(y),\CodeSpace{}dtype=torch.bool,\CodeSpace{}device=y.device}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653})}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{33}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}similarities\CodeSpace{}=\CodeSpace{}(}{\color[HTML]{803786}1}{\color[HTML]{263653}\CodeSpace{}+\CodeSpace{}distances).reciprocal().masked\_fill(diagon}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}al,\CodeSpace{}}{\color[HTML]{803786}0}{\color[HTML]{263653})}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{34}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}log\_p\CodeSpace{}=\CodeSpace{}affinities.clamp\_min(}{\color[HTML]{803786}1e-20}{\color[HTML]{263653}).log()}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{35}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}log\_weights\CodeSpace{}=\CodeSpace{}similarities.clamp\_min(}{\color[HTML]{803786}1e-20}{\color[HTML]{263653}).log()}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{36}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}return}{\color[HTML]{263653}\CodeSpace{}(affinities\CodeSpace{}*\CodeSpace{}(log\_p\CodeSpace{}-\CodeSpace{}exaggeration\CodeSpace{}*\CodeSpace{}log\_weights)).sum}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}()\CodeSpace{}+\CodeSpace{}similarities.sum().log()}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par
+\endgroup\smallskip
+
+Оптимизатор SGD с импульсом накапливает вклад прежних градиентов. После каждого шага выполняется центрирование координат; общий перенос не изменяет попарных расстояний. Каждая точка является обучаемым параметром, а все пары включены в одно обновление.
+
+\CodeReserve\medskip\noindent\textbf{Листинг 6. Обновление полного двумерного вложения}\par
+\noindent{\small\texttt{Lab\_01/code/wrapper.py} · \texttt{fit}}\par\nopagebreak
+\begingroup\shorthandoff{"}\ttfamily\fontsize{9.4}{12}\selectfont\setlength{\parskip}{0pt}\raggedright
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par\nopagebreak
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{13}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}model\CodeSpace{}=\CodeSpace{}TSNE(len(features)).to(device)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{14}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}optimizer\CodeSpace{}=\CodeSpace{}torch.optim.SGD(model.parameters(),\CodeSpace{}lr=}{\color[HTML]{803786}100}{\color[HTML]{263653},\CodeSpace{}momentum=}{\color[HTML]{803786}0}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{803786}.8}{\color[HTML]{263653})}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{15}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}history\CodeSpace{}=\CodeSpace{}[]}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{16}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}for}{\color[HTML]{263653}\CodeSpace{}step\CodeSpace{}}{\color[HTML]{2452A0}in}{\color[HTML]{263653}\CodeSpace{}trange(steps,\CodeSpace{}desc=}{\color[HTML]{8A3A24}"Exact\CodeSpace{}t-SNE"}{\color[HTML]{263653},\CodeSpace{}mininterval=}{\color[HTML]{803786}4}{\color[HTML]{263653}):}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{17}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}optimizer.zero\_grad(set\_to\_none=}{\color[HTML]{2452A0}True}{\color[HTML]{263653})}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{18}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}loss\CodeSpace{}=\CodeSpace{}model(affinities,\CodeSpace{}exaggeration=}{\color[HTML]{803786}4.0}{\color[HTML]{263653}\CodeSpace{}}{\color[HTML]{2452A0}if}{\color[HTML]{263653}\CodeSpace{}step\CodeSpace{}\textless{}\CodeSpace{}exaggerati}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}on\_steps\CodeSpace{}}{\color[HTML]{2452A0}else}{\color[HTML]{263653}\CodeSpace{}}{\color[HTML]{803786}1.0}{\color[HTML]{263653})}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{19}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}loss.backward()}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{20}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}optimizer.step()}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{21}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}with}{\color[HTML]{263653}\CodeSpace{}torch.no\_grad():}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{22}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}model.embedding.sub\_(model.embedding.mean(}{\color[HTML]{803786}0}{\color[HTML]{263653}))}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{23}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}history.append(float(model(affinities)))}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{24}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}return}{\color[HTML]{263653}\CodeSpace{}model.embedding.detach().cpu().numpy(),\CodeSpace{}history}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par
+\endgroup\smallskip
+
+\subsection{Сопоставление проекций}
+PCA и t-SNE получают одну и ту же стандартизованную матрицу. Критерий силуэта рассчитан как до проекции, так и для каждой карты. Для trustworthiness исходной считается именно матрица данного представления. Координаты и числовые показатели сохраняются отдельно от изображения.
+
+\CodeReserve\medskip\noindent\textbf{Листинг 7. Построение проекций и измерение их качества}\par
+\noindent{\small\texttt{Lab\_01/code/dataviz.py} · \texttt{main}}\par\nopagebreak
+\begingroup\shorthandoff{"}\ttfamily\fontsize{9.4}{12}\selectfont\setlength{\parskip}{0pt}\raggedright
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par\nopagebreak
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{65}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}for}{\color[HTML]{263653}\CodeSpace{}row,\CodeSpace{}(family,\CodeSpace{}descriptor)\CodeSpace{}}{\color[HTML]{2452A0}in}{\color[HTML]{263653}\CodeSpace{}enumerate(FEATURE\_TITLES.items())}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}:}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{66}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}features\CodeSpace{}=\CodeSpace{}calc\_features(clips,\CodeSpace{}family)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{67}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}principal\CodeSpace{}=\CodeSpace{}PCA(n\_components=}{\color[HTML]{803786}2}{\color[HTML]{263653}).fit(features)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{68}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}pca\CodeSpace{}=\CodeSpace{}principal.transform(features)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{69}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}embedding,\CodeSpace{}history\CodeSpace{}=\CodeSpace{}fit(features,\CodeSpace{}device=device,\CodeSpace{}**config)}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{70}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}histories[family]\CodeSpace{}=\CodeSpace{}history}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{71}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}scores\CodeSpace{}=\CodeSpace{}\{}{\color[HTML]{8A3A24}"dimensions"}{\color[HTML]{263653}:\CodeSpace{}features.shape[}{\color[HTML]{803786}1}{\color[HTML]{263653}],\CodeSpace{}}{\color[HTML]{8A3A24}"input\_silhouette"}{\color[HTML]{263653}:}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}float(silhouette\_score(features,\CodeSpace{}labels)),}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{72}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{8A3A24}"pca\_variance"}{\color[HTML]{263653}:\CodeSpace{}principal.explained\_variance\_ratio\_.}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}tolist(),\CodeSpace{}}{\color[HTML]{8A3A24}"tsne\_kl"}{\color[HTML]{263653}:\CodeSpace{}history[-}{\color[HTML]{803786}1}{\color[HTML]{263653}]\}}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{73}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{2452A0}for}{\color[HTML]{263653}\CodeSpace{}column,\CodeSpace{}(method,\CodeSpace{}coords)\CodeSpace{}}{\color[HTML]{2452A0}in}{\color[HTML]{263653}\CodeSpace{}enumerate(((}{\color[HTML]{8A3A24}"PCA"}{\color[HTML]{263653},\CodeSpace{}pca),\CodeSpace{}(}{\color[HTML]{8A3A24}"t-S}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{8A3A24}NE"}{\color[HTML]{263653},\CodeSpace{}embedding))):}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{74}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}scores[method]\CodeSpace{}=\CodeSpace{}\{}{\color[HTML]{8A3A24}"silhouette"}{\color[HTML]{263653}:\CodeSpace{}float(silhouette\_score(coo}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}rds,\CodeSpace{}labels)),}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{75}}\hspace{1em}{\color[HTML]{263653}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}\CodeSpace{}}{\color[HTML]{8A3A24}"trustworthiness\_10"}{\color[HTML]{263653}:\CodeSpace{}float(trustworthin}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ensuremath{\hookrightarrow}}}\hspace{1em}{\color[HTML]{263653}ess(features,\CodeSpace{}coords,\CodeSpace{}n\_neighbors=}{\color[HTML]{803786}10}{\color[HTML]{263653}))\}}\strut\par
+\noindent\makebox[2.1em][r]{\textcolor[HTML]{627188}{\ldots}}\par
+\endgroup\smallskip
+
+\section{Организация эксперимента}
+Параметры в \texttt{configs/experiment.json} задают seed 1234, 600 шагов, перплексию 30 и 100 шагов раннего усиления. В исходном коде зафиксированы начальный шум координат масштаба $10^{-4}$, скорость SGD 100 и импульс 0,8. Сравнение проводится при двух выходных координатах и $k=10$ для оценки соседей. Использованы Python 3.10.11, PyTorch 2.7.1+cu128, scikit-learn и Matplotlib. Согласно \texttt{metrics.json}, t-SNE вычислялся на CUDA; PCA реализован средствами scikit-learn.
+
+\section{Результаты эксперимента}
+В таблице~\ref{tab:result} представлены все шесть комбинаций. $S$ обозначает силуэт, $T$ --- trustworthiness. В таблице~\ref{tab:objective} доли главных компонент приведены по каждой оси; сумма получена сложением двух сохранённых значений. Заключительные KL характеризуют приближение к своему распределению $P$ для каждого набора признаков.
+
+
+\begin{table}[H]\centering\small
+\caption{Метрики трёх представлений и двух проекций}\label{tab:result}
+\begin{tabular}{@{}lrrrrrr@{}}\toprule
+Признаки & Размер & Исх. $S$ & PCA $S$ & t-SNE $S$ & PCA $T$ & t-SNE $T$ \\\midrule
+baseline & 68 & -0,0459 & -0,0902 & -0,0803 & 0,9051 & 0,9880 \\
+temporal & 456 & -0,0502 & -0,1564 & -0,0810 & 0,8191 & 0,9607 \\
+expression & 32 & 0,0211 & -0,0577 & -0,0102 & 0,7850 & 0,9509 \\
+\bottomrule\end{tabular}\end{table}
+
+
+\begin{table}[H]\centering\small
+\caption{Доли дисперсии PCA и заключительная KL-дивергенция}\label{tab:objective}
+\begin{tabular}{@{}lrrrr@{}}\toprule
+Признаки & $r_1$ & $r_2$ & $r_1+r_2$ & KL \\\midrule
+baseline & 0,5144 & 0,2282 & 0,7426 & 0,9253 \\
+temporal & 0,3661 & 0,1361 & 0,5022 & 1,1852 \\
+expression & 0,2559 & 0,1882 & 0,4442 & 1,4444 \\
+\bottomrule\end{tabular}\end{table}
+
+
+На рисунке~\ref{fig:maps} строки соответствуют baseline, temporal и expression, столбцы --- PCA и t-SNE. Точки окрашены по разметке; оси имеют смысл координат проекции. У PCA для temporal присутствуют удалённые наблюдения, а основная масса клипов занимает сравнительно небольшую область шкалы. У t-SNE для baseline и temporal видны локальные сгущения с неоднородным составом классов. У expression некоторые цветовые области выражены заметнее, при этом смешанные соседства сохраняются. По виду карты нельзя установить причину образования отдельного сгущения.
+
+
+\begin{figure}[H]\centering\includegraphics[width=.86\linewidth]{embeddings.png}\caption{Шесть двумерных карт клипов RAVDESS}\label{fig:maps}\end{figure}
+
+
+На рисунке~\ref{fig:loss} вертикальная линия соответствует границе раннего усиления. Истории всех трёх запусков снижаются на протяжении основного режима. Конечные значения составляют 0,9253, 1,1852 и 1,4444 соответственно. Их порядок не является рейтингом классификации, поскольку меняется распределение $P$.
+
+
+\begin{figure}[H]\centering\includegraphics[width=.90\linewidth]{optimization.png}\caption{Изменение обычной KL-дивергенции по шагам оптимизации}\label{fig:loss}\end{figure}
+
+
+\section{Анализ и обсуждение результатов}
+У baseline первые две компоненты сохраняют 0,7426 общей дисперсии, у temporal --- 0,5022, у expression --- 0,4442. При этом на PCA-картах лучший из трёх силуэтов получен для expression ($-0{,}0577$). Такое сочетание согласуется с различием между сохранением дисперсии и разделением меток. В temporal добавление динамики увеличило размерность с 68 до 456, а исходный силуэт уменьшился на 0,0043 относительно baseline. При переходе к expression исходный силуэт увеличился на 0,0670. Одновременно меняются набор расстояний, статистики и актёрское центрирование, поэтому вклад каждого изменения в отдельности не установлен.
+
+t-SNE повысил $T(10)$ относительно PCA на 0,0829 для baseline, на 0,1416 для temporal и на 0,1659 для expression. Наиболее высокий $T(10)$ достигнут у baseline (0,9880), где силуэт t-SNE остаётся отрицательным ($-0{,}0803$). Для expression его значение ближе к нулю ($-0{,}0102$), но и здесь смешение сохраняется. Карты предназначены для исследования соседств. Расстояние между далёкими группами в t-SNE не выражает расстояние между ними в исходных признаках.
+
+Протокол включает одну перплексию и один зафиксированный seed. Устойчивость к их изменению не оценивалась. Применимость актёрского центрирования к неизвестному исполнителю не проверена. Признаки выражения, положение головы и особенности исполнения могут совместно влиять на взаимное расположение точек; данный эксперимент не отделяет эти факторы.
+
+\frontsection{Заключение}
+Реализован полный цикл от формирования трёх клиповых представлений до сопоставления шести карт. t-SNE сохраняет локальные соседства лучше PCA во всех трёх сопоставлениях при $k=10$. На исходных признаках лучший силуэт получен у expression (0,0211), однако отрицательные силуэты всех двумерных проекций указывают на выраженное перекрытие меток.
+
+\frontsection{Воспроизводимость эксперимента}
+Точка входа \texttt{Lab\_01/code/dataviz.py}; оптимизация вынесена в \texttt{tsne.py} и \texttt{wrapper.py}, геометрия и парсер в \texttt{tools/course\_data.py}. Пути к материалам и команда описаны в \texttt{Lab\_01/README.md}. Таблицы основаны на \texttt{results/metrics.json}; координаты лежат в файлах \texttt{*\_embedding.csv}, кривые в \texttt{optimization.csv}. Для проверки чисел достаточно этих сохранённых файлов.
+
+\renewcommand{\refname}{Список использованных источников}\addcontentsline{toc}{section}{Список использованных источников}\begin{thebibliography}{9}
+\bibitem{guide} Практические задания по курсу «Нейронные сети». Задание 1. Методические материалы курса, копия в каталоге \texttt{requirements}.
+\bibitem{rav} Livingstone S. R., Russo F. A. The Ryerson Audio-Visual Database of Emotional Speech and Song (RAVDESS). PLOS ONE. 2018. Vol. 13, no. 5. e0196391.\par\url{https://doi.org/10.1371/journal.pone.0196391}
+\bibitem{tsne} van der Maaten L., Hinton G. Visualizing Data using t-SNE. Journal of Machine Learning Research. 2008. Vol. 9. P. 2579--2605.\par\url{https://www.jmlr.org/papers/v9/vandermaaten08a.html}
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,78 @@
+{
+  "models": {
+    "mse": {
+      "dataset": "omg",
+      "task": "frame",
+      "seed": 1234,
+      "epochs": 15,
+      "batch_size": 128,
+      "decode_workers": 8,
+      "image_size": 128,
+      "learning_rate": 0.001,
+      "weight_decay": 0.0005,
+      "loss": "mse",
+      "layout": "contiguous"
+    },
+    "ccc": {
+      "dataset": "omg",
+      "task": "frame",
+      "seed": 1234,
+      "epochs": 15,
+      "batch_size": 128,
+      "decode_workers": 8,
+      "image_size": 128,
+      "learning_rate": 0.001,
+      "weight_decay": 0.0005,
+      "loss": "ccc",
+      "layout": "contiguous"
+    },
+    "transfer_mse": {
+      "dataset": "omg",
+      "task": "frame",
+      "seed": 1234,
+      "epochs": 20,
+      "batch_size": 128,
+      "decode_workers": 8,
+      "image_size": 128,
+      "learning_rate": 0.0001,
+      "weight_decay": 0.0005,
+      "loss": "mse",
+      "transfer": true,
+      "weights_sha256": "f37072fd47e89c5e827621c5baffa7500819f7896bbacec160b1a16c560e07ec",
+      "freeze_through": "layer2",
+      "dropout": 0.3,
+      "frames_per_clip": 12,
+      "patience": 5,
+      "rotation": 7,
+      "contrast": 0.15,
+      "brightness": 0.08
+    },
+    "transfer_ccc": {
+      "dataset": "omg",
+      "task": "frame",
+      "seed": 1234,
+      "epochs": 20,
+      "batch_size": 128,
+      "decode_workers": 8,
+      "image_size": 128,
+      "learning_rate": 0.0001,
+      "weight_decay": 0.0005,
+      "loss": "ccc",
+      "transfer": true,
+      "weights_sha256": "f37072fd47e89c5e827621c5baffa7500819f7896bbacec160b1a16c560e07ec",
+      "freeze_through": "layer2",
+      "dropout": 0.3,
+      "frames_per_clip": 12,
+      "patience": 5,
+      "rotation": 7,
+      "contrast": 0.15,
+      "brightness": 0.08
+    }
+  },
+  "split_sha256": {
+    "train": "414ed7edc718c0e65a4184c65fe7f6a79c9d13c2d2b0b0b9e1db2d9e01b49a56",
+    "validation": "e4f19daf5334ba156a8dcf7e1854926589d572249d9ce9e04788f9fe660b352a",
+    "test": "1c72bdfaeaa7669d6d96de1f7ae050d6d9b1930918423ea994a68e7b04cade0f"
+  },
+  "selection": "highest mean of both validation clip CCCs, earliest tie"
+}
