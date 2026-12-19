@@ -9,6 +9,10 @@
 \graphicspath{{assets/}}
 \urlstyle{same}
 \setlength{\emergencystretch}{2em}
+\makeatletter
+\let\@afterindentfalse\@afterindenttrue
+\@afterindenttrue
+\makeatother
 \setlength{\parindent}{1.25cm}
 \setlength{\parskip}{0pt}
 \setlength{\tabcolsep}{5pt}
@@ -94,6 +98,7 @@ eGeMAPSv02 даёт 88 функционалов. Компактный набор
 \[
   \min_{W,b}\ \|Y-XW-\mathbf{1}b^\top\|_F^2+\alpha\|W\|_F^2 .
 \]
+
 Столбцы $Y$ отвечают активации и валентности. Штраф ограничивает норму коэффициентов, что существенно при большом числе взаимосвязанных акустических признаков.
 
 \subsection{Единицы оценивания}
@@ -104,6 +109,7 @@ eGeMAPSv02 даёт 88 функционалов. Компактный набор
   \mathrm{CCC}=\frac{2\,\mathrm{cov}(y,\hat y)}
   {\sigma_y^2+\sigma_{\hat y}^2+(\mu_y-\mu_{\hat y})^2}.
 \]
+
 Дополнительный критерий задания оценивает долю $|\hat y-y|<0{,}1$. Для случаев $|\hat y-y|>0{,}1$ фиксируются среднее и выборочное стандартное отклонение превышения.
 
 \section{Исходные данные и предварительная обработка}
@@ -117,7 +123,7 @@ eGeMAPSv02 даёт 88 функционалов. Компактный набор
 
 \section{Методика и программная реализация}
 \subsection{Извлечение признаков и кэш}
-Конструктору \texttt{Smile} передаётся имя конфигурации, а уровень Functionals определяет формат результата. В листинге 1 проверка одной строки обеспечивает соответствие «один WAV --- один вектор». Сигнатура из идентификатора, размера и времени изменения учитывает порядок клипов. Сохранение во временный файл и замена позволяют использовать завершённый архив признаков при повторном обращении.
+\begingroup\sloppy Конструктору \texttt{Smile} передаётся имя конфигурации, а уровень Functionals определяет формат результата. В листинге 1 проверка одной строки обеспечивает соответствие «один WAV --- один вектор». Сигнатура из идентификатора, размера и времени изменения учитывает порядок клипов. Сохранение во временный файл и замена позволяют использовать завершённый архив признаков при повторном обращении.\par\endgroup
 
 \CodeReserve\medskip\noindent\textbf{Листинг 1. Чтение WAV средствами openSMILE и сборка матрицы функционалов}\par\nopagebreak
 \noindent{\small\texttt{Lab\_03/code/main.py} · \texttt{calc\_features}}\par\nopagebreak
@@ -390,7 +396,7 @@ ComParE 2016 / тест & V & 0,1560 & 0,4619 & 0,4450 \\
 \renewcommand{\refname}{Список использованных источников}\addcontentsline{toc}{section}{Список использованных источников}\begin{thebibliography}{9}
 \bibitem{guide} Практические задания по курсу «Нейронные сети». Задание 3. Методические материалы курса.
 \bibitem{ravdess} Livingstone S.\,R., Russo F.\,A. The Ryerson Audio-Visual Database of Emotional Speech and Song (RAVDESS). PLOS ONE. 2018. Vol.~13, no.~5. e0196391.
-\par\url{https://doi.org/10.1371/journal.pone.0196391}
+\par\nopagebreak[4]\url{https://doi.org/10.1371/journal.pone.0196391}
 \bibitem{omg} Barros P. et al. The OMG-Emotion Behavior Dataset. 2018. arXiv:1803.05434.
 \par\url{https://arxiv.org/abs/1803.05434}
 \bibitem{smile} audEERING. openSMILE Python. Описание наборов и уровней признаков.

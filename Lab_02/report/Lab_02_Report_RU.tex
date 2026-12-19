@@ -9,6 +9,10 @@
 \graphicspath{{assets/}}
 \urlstyle{same}
 \setlength{\emergencystretch}{2em}
+\makeatletter
+\let\@afterindentfalse\@afterindenttrue
+\@afterindenttrue
+\makeatother
 \setlength{\parindent}{1.25cm}
 \setlength{\parskip}{0pt}
 \setlength{\tabcolsep}{5pt}
@@ -102,6 +106,7 @@ Extra Trees \cite{et} объединяет деревья с рандомизи�
 \mathrm{CCC}=\frac{2\,\mathrm{cov}(y,\hat y)}
 {\sigma_y^2+\sigma_{\hat y}^2+(\mu_y-\mu_{\hat y})^2}.
 \]
+
 CCC чувствителен к различию средних и дисперсий, поэтому корреляция и согласованность могут расходиться. Дополнительно вычислялись доля $|e|<0{,}1$ и среднее и выборочное стандартное отклонение величины $|e|-0{,}1$ среди ошибок $|e|>0{,}1$.
 
 \section{Исходные данные и предварительная обработка}
